@@ -1,4 +1,4 @@
-> Generated from [`docs/use-on-your-repo.md`](https://github.com/nicolaguglielmi/lights-out/blob/v0.5.0/docs/use-on-your-repo.md) at v0.5.0. Edit that file in the repository, not this page.
+> Generated from [`docs/use-on-your-repo.md`](https://github.com/nicolaguglielmi/lights-out/blob/v0.6.0/docs/use-on-your-repo.md) at v0.6.0. Edit that file in the repository, not this page.
 
 # Use lights-out on your own codebase
 
@@ -165,7 +165,7 @@ judge a false positive is excused by its fingerprint in
 `.lights-out/.gitleaksignore` (gitleaks' own format), which init never
 writes. The gate reads that file from the base of the range, never from
 the change it judges, so a change cannot excuse its own finding, and it
-still prints each excused finding on stderr ([ADR 0049](https://github.com/nicolaguglielmi/lights-out/blob/v0.5.0/docs/adr/0049-lights-out-judges-itself.md)).
+still prints each excused finding on stderr ([ADR 0049](https://github.com/nicolaguglielmi/lights-out/blob/v0.6.0/docs/adr/0049-lights-out-judges-itself.md)).
 
 The plane half is in section 2.
 
@@ -197,7 +197,7 @@ A ticket that removes tests on purpose (a dead feature, a refactor that
 merges two suites) says so in a `## Removes tests` section, list items of
 globs in the `## Perimeter` form. `test-weakening` excuses the files it
 matches and prints each one on stderr; without the section, nothing is
-excused ([ADR 0053](https://github.com/nicolaguglielmi/lights-out/blob/v0.5.0/docs/adr/0053-tests-that-prove-and-tickets-that-wait.md)).
+excused ([ADR 0053](https://github.com/nicolaguglielmi/lights-out/blob/v0.6.0/docs/adr/0053-tests-that-prove-and-tickets-that-wait.md)).
 
 The three `*_CMD` keys run from the repository's root. On the workbench and
 image forms they run from `WORKLOAD_TEST_ROOT`; `compose:` runs them where the
@@ -732,7 +732,7 @@ steps:
   - uses: actions/checkout@v7
     with:
       fetch-depth: 0
-  - uses: nicolaguglielmi/lights-out@v0.5.0
+  - uses: nicolaguglielmi/lights-out@v0.6.0
 ```
 
 - **The check run's summary** has one line per gate, the gates that did not
@@ -749,12 +749,12 @@ steps:
   that the tests a change adds or changes fail on its base.
   `test-integrity` runs test-weakening, then mutation on the changed lines.
 - **Two standalone Actions** run one of those each:
-  `nicolaguglielmi/lights-out/actions/test-proof@v0.5.0` and
-  `nicolaguglielmi/lights-out/actions/test-integrity@v0.5.0`. Their sources
+  `nicolaguglielmi/lights-out/actions/test-proof@v0.6.0` and
+  `nicolaguglielmi/lights-out/actions/test-integrity@v0.6.0`. Their sources
   are `actions/test-proof/` and `actions/test-integrity/`. Each also has a
   repository of its own for its Marketplace page, with a copy at the same
-  version: `nicolaguglielmi/test-proof@v0.5.0` and
-  `nicolaguglielmi/test-integrity@v0.5.0`.
+  version: `nicolaguglielmi/test-proof@v0.6.0` and
+  `nicolaguglielmi/test-integrity@v0.6.0`.
 - Linux runners only. The Action needs docker.
 - A fork PR's token cannot write checks. The post is skipped with a warning,
   and the job status still carries the verdict.
