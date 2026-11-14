@@ -1,4 +1,4 @@
-> Generated from [`docs/tutorial.md`](https://github.com/nicolaguglielmi/lights-out/blob/v0.6.0/docs/tutorial.md) at v0.6.0. Edit that file in the repository, not this page.
+> Generated from [`docs/tutorial.md`](https://github.com/nicolaguglielmi/lights-out/blob/v0.7.0/docs/tutorial.md) at v0.7.0. Edit that file in the repository, not this page.
 
 # Tutorial: lights-out in one sitting
 
@@ -342,6 +342,29 @@ auto-merge, so no review was asked for. The stage times arrive with a
 later milestone. Change one byte of the file and the verify command
 fails.
 
+Beside the pack, the same command freezes the console (ADR 0089). It
+writes the logbook first, then `.crew/evidence/<version>.console.html`:
+the console's own page with the logbook inside it, read-only, with
+nothing behind it. It is signed into its own bundle and verified the
+same way:
+
+<!-- source: local run on podman, commit 4fd8340, 2026-11-14, after ./go demo; left out: the logbook's line and cosign's own progress lines -->
+```
+missing: release.held_at
+missing: artefacts.dast
+missing: answer
+missing: prs[0].review
+evidence: verify with: cosign verify-blob --key .crew/cosign.pub --insecure-ignore-tlog --bundle .crew/evidence/0.2.0-waitlist.json.bundle .crew/evidence/0.2.0-waitlist.json
+GO: evidence — .crew/evidence/0.2.0-waitlist.json signed and verified; 4 missing; console snapshot signed
+```
+
+The stage times are in the record now, so four gaps are left. Open the
+`.console.html` file in a browser, with no server. Ticket 0001's
+timeline runs from the request to the canary's rollback, and the
+go-for-launch screen shows the stage that judged it. Nothing on the page
+can be sent. The landing page links the same freeze of the latest demo
+on main.
+
 ### `./go dora` and `./go spend`: how delivery went, and what it cost
 
 ```sh
@@ -352,7 +375,9 @@ fails.
 `./go dora` reads the logbook and prints DORA's four delivery measures
 over the last `WINDOW_DAYS` days (ADR 0082). `./go spend` adds up every
 run the tower priced into each ticket's ledger, per ticket, per role and
-per day, and names the budget (ADR 0083). Run after the demo:
+per day, the burn per hour of the last day that had a run and that
+day's projection to midnight UTC (ADR 0087), and names the budget (ADR
+0083). Run after the demo:
 
 <!-- source: local run on podman, commit 37ca51a, 2026-11-13, after ./go demo -->
 ```
@@ -362,9 +387,15 @@ per day, and names the budget (ADR 0083). Run after the demo:
 [dora] change fail rate: 100%: 2 of 2 decided release(s) rolled back, 0 pending
 [dora] recovery time: median 1 min from the failing stage's start to the rollback over 2 release(s), 0 unmeasured
 GO: dora — .crew/dora.json, 3 of 4 measured over 30 days
-[spend] ticket 0001: $0.00 over 1 run(s); agents 0h00m00s, elapsed 0h03m51s
+```
+
+<!-- source: local run on podman, commit a2800db, 2026-11-14, after ./go demo -->
+```
+[spend] ticket 0001: $0.00 over 1 run(s); agents 0h00m00s, elapsed 0h04m30s
 [spend] role dev-worker: $0.00 over 1 run(s); 0h00m00s
-[spend] day 2026-11-13: $0.00 over 1 run(s)
+[spend] day 2026-11-14: $0.00 over 1 run(s)
+[spend] burn: $0.00 per hour on 2026-11-14 ($0.00 known in 1 run(s) from 09:36 to 09:36 UTC, over 1.0 h)
+[spend] projection: $0.00 by the end of 2026-11-14 UTC at that rate, as of 09:36 UTC; SPEND_BUDGET_DAY_USD no limit
 [spend] budget: SPEND_BUDGET_TICKET_USD no limit, SPEND_BUDGET_DAY_USD no limit
 GO: spend — 1 tickets, 1 runs, $0.00 known, 0 of cost unknown
 ```
@@ -375,9 +406,43 @@ rolled back. The run was replayed at L0, so it cost nothing and its
 agents' time is not counted. Set `SPEND_BUDGET_TICKET_USD` or
 `SPEND_BUDGET_DAY_USD` in `policy/rework.env` and the tower launches no
 attempt past the limit: the ticket goes to `needs-human` with the
-budget's line. The console's Overview shows the same lines, read from
-the logbook. Its window ends at the record's last event, not at the
+budget's line. A run that stops on its own `TOKEN_BUDGET` is in the
+ledger too. The burn is counted over at least an hour and projected from
+the last run's time, not from the moment you look. The console's Overview
+shows the same lines, read from the logbook, beside who runs each role;
+every card shows its path from the request to 100%, and from L1 the
+attempt in flight against its token budget. Its window ends at the record's last event, not at the
 moment you look.
+
+### `./go scoreboard`: the providers side by side
+
+```sh
+./go scoreboard
+```
+
+M24 ran the same ten tenacity tickets once on Anthropic and once on
+Gemini. `./go scoreboard` reads those twenty runs from a committed
+dataset, `docs/scoreboard/m24-tenacity.json`, where every row names the
+handoff and the run it was read from (ADR 0088). It needs no plane and
+no key:
+
+<!-- source: local run on the host's python3, commit ed5de8e, 2026-11-14; the scope line shortened -->
+```
+[scoreboard] scope: The ten tenacity tickets of M24 (…) each run once per provider: …
+[scoreboard] anthropic · claude-code · claude-sonnet-5-5: 10 tickets, 10 merged, 8 at the first attempt, 2 reworks, NO-GO mutation 2, 0 budget stops; 75,859 tokens per ticket; per ticket ledger not recorded, list ≤ $0.18, cached not recorded
+[scoreboard] gemini · gemini-cli · gemini-3.8-flash: 10 tickets, 7 merged, 7 at the first attempt, 0 reworks, NO-GO none, 3 budget stops; 2,757,699 tokens per ticket; per ticket ledger $0.88, list ≤ $2.09, cached ~$0.36
+[scoreboard] openai · codex: not run — no OpenAI key; M24 asks for every ticket on three providers, and the third was not run
+GO: scoreboard — 2 groups run, 1 not run, 20 tickets; .crew/scoreboard/index.html
+```
+
+The two mutation NO-GOs are Anthropic's first attempts at tickets 06 and
+10, each sent back and merged at the second. Gemini's three budget stops
+opened no PR. OpenAI is printed as not run, never as zero. A cost no
+source gives is "not recorded": the Anthropic runs predate the spend
+ledger. The page in `.crew/scoreboard/index.html` has every row with
+its source and a footnote for each cost. Add your own runs with
+`SCOREBOARD_LOGBOOKS=.crew/logbook.json`. A logbook's replayed tickets
+are counted and not scored, so after `./go demo` alone it adds nothing.
 
 ## 2. The short looks
 
@@ -518,6 +583,66 @@ log lines, not a wrong story about real ones.
 No GitHub Actions job runs `demo-postmortem`, so its own output is not
 shown here. Its last line is `GO: demo-postmortem`, with the fix ticket's
 path on stderr (README: recorded once at L1 on 2026-11-04).
+
+### `./go intake`: a need, before any ticket
+
+A client rarely writes a ticket. `./go intake` starts from their words
+(ADR 0090): the product role interviews them, one question at a time and
+at most five, then proposes tickets with criteria, feature and priority;
+the architect role proposes each ticket's perimeter from the project map;
+the spec gate checks each one as a draft; and nothing opens until a person
+confirms, edits or drops each ticket with `./go intake-confirm`. No plane
+is needed. At L0 the interview replays the one recorded on the committed
+request about the meetup app (recorded on Gemini 3.8 Flash on 2026-11-14):
+
+<!-- source: local run on podman, commit b413d39, 2026-11-14, a full clone of claude/m57-turn-cap, L0 -->
+```sh
+./go intake TICKET=0030 INTAKE_FILE=fixtures/intake/request.md
+./go answer TICKET=0030 ANSWER="A button on the meetup page; then they are no longer registered and one more seat is free."
+./go answer TICKET=0030 ANSWER="The organiser sees the names and the free seats on the meetup page; other members see only the free seats."
+```
+
+```
+GO: intake — 0030 at intake-questions
+[tower] 0030: intake-answer → drafted
+[tower] 0030: perimeter (state drafted)
+[tower] 0030: perimeter → proposed
+GO: answer
+```
+
+The first answer brings the second question; the second makes the request
+clear, and the product role proposes two tickets, "Allow registered
+members to give back their meetup seat" and "Display attendee list to
+organisers while keeping attendee names private from other members",
+both `- Feature: rsvp-cancellation`, `- Priority: P1`. The architect role
+replays its recording: two searches of the app's files, then six paths for
+each ticket (the backend, its tests, the frontend and the app's README),
+and the spec gate says `GO: spec` on both drafts. Under replay your
+answers' words are not compared with the recording: any answer replays
+the same proposal. Keep the first ticket and drop the second:
+
+```sh
+./go intake-confirm TICKET=0030 DECISIONS='["confirm","drop"]'
+```
+
+```
+[tower] 0030: confirmed by unauthenticated via cli: 0031
+[tower] 0031: spec-ready from intake 0030, spec requested
+GO: spec
+[tower] 0031: spec → opened
+[tower] 0031: assign (state opened)
+```
+
+Ticket 0031 is written to the tickets directory, with `- Intake: 0030`,
+and is opened by the spec gate. The orchestrator then requests `assign`,
+which needs the plane and a dev-worker for the new ticket: without the
+plane, `assign` fails and the command ends NO-GO, the ticket stranded at
+`opened` and resumable, as a new `./go request` would be. An intake whose
+words were never recorded is refused at L0 with one line that names the
+command that records it, and nothing is proposed in its place: a raw
+request has no criteria to fall back on. The console's request screen has
+the same entry, "Describe the need", and each intake's card sits above
+the kanban.
 
 ### `./go demo-launch`: go-for-launch, the one human gate
 
@@ -765,7 +890,7 @@ steps:
   - uses: actions/checkout@v7
     with:
       fetch-depth: 0
-  - uses: nicolaguglielmi/lights-out@v0.6.0
+  - uses: nicolaguglielmi/lights-out@v0.7.0
 ```
 
 **Proven on one outside repository.** With `@v0.3.0` published, the Action
@@ -1009,4 +1134,4 @@ Actions job runs `./go verify` against another endpoint, so none is shown.
   half, `policy.env`, the hook recipes.
 - [The reference](https://github.com/nicolaguglielmi/lights-out/wiki/Reference): every command and every level.
 - [Architecture](https://github.com/nicolaguglielmi/lights-out/wiki/Architecture) and [the decisions](https://github.com/nicolaguglielmi/lights-out/wiki/Decisions).
-- [All the docs](https://github.com/nicolaguglielmi/lights-out/blob/v0.6.0/docs/README.md).
+- [All the docs](https://github.com/nicolaguglielmi/lights-out/blob/v0.7.0/docs/README.md).
