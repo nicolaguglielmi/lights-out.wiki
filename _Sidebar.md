@@ -1,4 +1,4 @@
-**lights-out 0.7.0**
+**lights-out 0.8.0**
 
 - [Home](https://github.com/nicolaguglielmi/lights-out/wiki/Home)
 - [Tutorial](https://github.com/nicolaguglielmi/lights-out/wiki/Tutorial)

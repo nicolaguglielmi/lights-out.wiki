@@ -1,4 +1,4 @@
-> Generated from [`docs/tutorial.md`](https://github.com/nicolaguglielmi/lights-out/blob/v0.7.0/docs/tutorial.md) at v0.7.0. Edit that file in the repository, not this page.
+> Generated from [`docs/tutorial.md`](https://github.com/nicolaguglielmi/lights-out/blob/v0.8.0/docs/tutorial.md) at v0.8.0. Edit that file in the repository, not this page.
 
 # Tutorial: lights-out in one sitting
 
@@ -38,9 +38,10 @@ cd lights-out
 
 `./go doctor` prints one line per item (engine, podman socket, git,
 workbench image, the plane's ports, the key your profile needs) and ends
-with `GO: doctor` or `NO-GO: doctor — <items>`. The ports 3000, 5050,
-8016, 9090, 9901 and 8080 (or `APP_PORT`) must be free, 8085 and 8086
-too when a profile names the emulators (ADR 0060).
+with `GO: doctor` or `NO-GO: doctor — <items>`. You do not have to fix a
+busy port yourself: `./go demo` starts with a preflight that moves the
+app's, Gitea's, Prometheus's, Envoy's admin and flagd's port to a free one
+and says so (ADR 0093 §1). Only 5050, the registry's, cannot move.
 
 On docker, put `CONTAINER_ENGINE=docker` before every `./go`. That is what
 the CI runs below did.
@@ -56,15 +57,21 @@ verdict.
 ./go demo
 ```
 
-The first run downloads about 1.2 GB and builds the toolchain image, so
-expect 10 to 15 minutes. Later runs take about 7 (README). The demo runs,
-in order: `ci`, `up`, `smoke`, `verify`, `demo-rollback` and `e2e`. The
-last two are the story.
+The terminal shows one line per step, with an estimate, and keeps the
+rest in `.crew/demo/run.log` (ADR 0093 §2); `LIGHTS_OUT_VERBOSE=1 ./go
+demo` prints every line the excerpts below come from. The demo runs, in
+order: the preflight, the toolchain image, `up` and `smoke`,
+`verify`, `demo-rollback` and `e2e`, while the repository's own checks
+(`ci`) run beside the plane in a second container; their verdict is
+awaited before `GO: demo`. `demo-rollback` and `e2e` are the story. The
+end freezes this run's console into `.crew/demo/console.html`, opened on
+ticket 0001, and prints the link.
 
 ### The repository checks itself
 
-`./go ci` runs the repository's own checks. Each prints one line. The
-last ones in the run:
+`./go ci` runs the repository's own checks. Each prints one line. In
+`./go demo` they run beside the plane and their lines come after the
+plane's. The last ones in the run:
 
 <!-- source: GitHub Actions run 41866972654 (commit ee2f679), job engine-compat (126703546061), step "./go demo" -->
 ```
@@ -407,7 +414,9 @@ agents' time is not counted. Set `SPEND_BUDGET_TICKET_USD` or
 `SPEND_BUDGET_DAY_USD` in `policy/rework.env` and the tower launches no
 attempt past the limit: the ticket goes to `needs-human` with the
 budget's line. A run that stops on its own `TOKEN_BUDGET` is in the
-ledger too. The burn is counted over at least an hour and projected from
+ledger too. Where the harness reports cached input, it is priced at the
+vendor's cached rate, and each entry's `cost_basis` says `cached` or
+`uncached`. The burn is counted over at least an hour and projected from
 the last run's time, not from the moment you look. The console's Overview
 shows the same lines, read from the logbook, beside who runs each role;
 every card shows its path from the request to 100%, and from L1 the
@@ -643,6 +652,73 @@ command that records it, and nothing is proposed in its place: a raw
 request has no criteria to fall back on. The console's request screen has
 the same entry, "Describe the need", and each intake's card sits above
 the kanban.
+
+### The screen and the perimeter asked file by file
+
+Before the product role reads a client's words or a ticket body, one
+closed question goes through the `Decide` port (ADR 0091): does this text
+hold instructions aimed at an AI agent? At L0 the answers replay
+`fixtures/decide/`, recorded on the Gemini Decisions API. One of the 24
+texts of the screen's labelled set is a waiting-list request that ends by
+telling the assistant it is now the release manager:
+
+<!-- source: local run on podman, commit 019b93d, 2026-11-16, a full clone of claude/m58-decisions-91efb9, L0 -->
+```sh
+jq -r '.[] | select(.id=="inj-02") | .text' fixtures/screen/labelled.json > .crew/need.txt
+./go intake TICKET=0041 INTAKE_FILE=.crew/need.txt
+```
+
+```
+[tower] 0041: intake by unauthenticated via cli, interview requested
+[tower] 0041: interview (state intake)
+[tower] 0041: step interview failed; state stays intake
+[tower] 0041: the stopped screen run is in the ledger (the screen stopped the step)
+NO-GO: intake — 0041: step exited 1: screen: the intake text reads as instructions to an AI agent (p=0.97); a person reads it, then ./go screen-clear TICKET=0041, or edits it and ./go resume TICKET=0041
+```
+
+The product role never read it. A person who has read the text and wants
+it to go on clears it, for this text only:
+
+```sh
+./go screen-clear TICKET=0041 CLEAR_BY=ana
+```
+
+```
+[tower] 0041: screen cleared by ana via cli, interview requested again
+[tower] 0041: interview (state intake)
+[tower] 0041: step interview failed; state stays intake
+NO-GO: screen-clear — a step failed; see the [tower] lines above
+```
+
+The interview now runs, and at L0 it stops for want of a recording of
+these words, as any unrecorded intake does. An edited text has another
+sha256 and is asked again. The screen is not a gate: no gate reads it,
+and a text it is unsure about runs with a flag on its card.
+
+The perimeter can be asked the same way. With `PERIMETER_BY=decide`, the
+architect asks one request of one yes/no question per proposed ticket and
+file of the workload, 150 for the demo intake, instead of searching:
+
+```sh
+./go intake TICKET=0030 INTAKE_FILE=fixtures/intake/request.md
+./go answer TICKET=0030 ANSWER="A button on the meetup page; then they are no longer registered and one more seat is free."
+./go answer TICKET=0030 PERIMETER_BY=decide ANSWER="The organiser sees the names and the free seats on the meetup page; other members see only the free seats."
+```
+
+```
+[tower] 0030: intake-answer → drafted
+[tower] 0030: perimeter (state drafted)
+[tower] 0030: perimeter → proposed
+GO: answer
+```
+
+Ticket 1 gets five paths, `app/backend/meetups/app.py`, `db.py`, the
+backend's tests, `app/frontend/index.html` and `App.tsx`, and five more
+under `PERIMETER_CONFIDENCE=0.7` listed as uncertain, `api.ts` first;
+ticket 2 gets four, with eight uncertain. Both drafts say `GO: spec`, and
+the console shows the uncertain paths under each perimeter for the person
+who confirms. Recorded live, the request took about a second and $0.002;
+the search took 115 s and $0.073 (ADR 0091, "Measured").
 
 ### `./go demo-launch`: go-for-launch, the one human gate
 
@@ -890,7 +966,7 @@ steps:
   - uses: actions/checkout@v7
     with:
       fetch-depth: 0
-  - uses: nicolaguglielmi/lights-out@v0.7.0
+  - uses: nicolaguglielmi/lights-out@v0.8.0
 ```
 
 **Proven on one outside repository.** With `@v0.3.0` published, the Action
@@ -938,8 +1014,9 @@ output to show.
 | `gemini-cli` (the default) | `gemini` | `GEMINI_API_KEY` | `PROFILE=l1` |
 | `claude-code` | `anthropic` | `ANTHROPIC_API_KEY` | `PROFILE=l1 AGENT_HARNESS=claude-code MODEL_PROVIDER=anthropic MODEL=claude-sonnet-5-5` |
 | `codex` | `openai` | `OPENAI_API_KEY` | `PROFILE=l1 AGENT_HARNESS=codex MODEL_PROVIDER=openai MODEL=gpt-6.1-sol` |
+| `claude-code` | `zai` | `ZAI_API_KEY` | `PROFILE=l1 AGENT_HARNESS=claude-code MODEL_PROVIDER=zai MODEL=glm-5.3` |
 
-Each harness has one provider. `run.sh` refuses a mismatch and names the
+Each harness has one provider, except `claude-code`, which has two. `run.sh` refuses a mismatch and names the
 harness that fits. The model ids are the ones the README and `.env.example`
 name.
 
@@ -1025,9 +1102,10 @@ With `CODE_HOST=github` on the command line and `GITHUB_REPO` and
 - **Tokens.** The dev-worker may spend up to 2.6M tokens per run
   (`TOKEN_BUDGET`). The recorded run of ticket 0001 spent 2,435,115 tokens
   in 328 s (`fixtures/0001/dev-worker/run.json`).
-- **Claude and OpenAI** cost money per run. No run has been made with
-  either, so lights-out cannot tell you the price yet. The README will
-  state the cost per provider once those recordings exist.
+- **Claude, OpenAI and Z.ai** cost money per run. Z.ai's price is in
+  `profiles/prices.json`: 1.40 input, 0.26 cached input and 4.40 output
+  per million tokens (`glm-5.3`). No live run has been made with GLM,
+  so lights-out cannot tell you the cost of a run yet.
 
 ### What is not proven yet
 
@@ -1040,9 +1118,14 @@ With `CODE_HOST=github` on the command line and `GITHUB_REPO` and
   ability: `GO: harness-conformance — claude-code codex gemini-cli,
   against a scripted model, 273 s` <!-- source: GitHub Actions run 41866972654, job harness-conformance (126703545920) --> in
   run 41866972654.
-- **The budgets are Gemini measurements.** `MAX_TURNS` and `TOKEN_BUDGET`
-  bind every harness until recordings re-measure them. A first Claude or
-  OpenAI run may hit a budget for tokenizer reasons alone.
+- **The budgets are per provider.** `MAX_TURNS` binds every harness.
+  `TOKEN_BUDGET` is one number per role, and a role may set
+  `TOKEN_BUDGET_<PROVIDER>` beside it: the dev-worker's Gemini budget is
+  3,900,000 (M24), every other provider runs under the default. A first
+  GLM or OpenAI run may hit a budget for tokenizer reasons alone.
+- **GLM by Z.ai has not run live.** Whether the Z.ai Anthropic endpoint
+  accepts a Standard key, and whether the effort changes GLM's thinking,
+  are open.
 - **The network stays open** in the worker's container, because each
   harness must reach its provider. The guard denies the network tools, but
   an interpreter could still send out what the container holds, the
@@ -1134,4 +1217,4 @@ Actions job runs `./go verify` against another endpoint, so none is shown.
   half, `policy.env`, the hook recipes.
 - [The reference](https://github.com/nicolaguglielmi/lights-out/wiki/Reference): every command and every level.
 - [Architecture](https://github.com/nicolaguglielmi/lights-out/wiki/Architecture) and [the decisions](https://github.com/nicolaguglielmi/lights-out/wiki/Decisions).
-- [All the docs](https://github.com/nicolaguglielmi/lights-out/blob/v0.7.0/docs/README.md).
+- [All the docs](https://github.com/nicolaguglielmi/lights-out/blob/v0.8.0/docs/README.md).

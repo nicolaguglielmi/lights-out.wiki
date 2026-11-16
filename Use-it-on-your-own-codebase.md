@@ -1,4 +1,4 @@
-> Generated from [`docs/use-on-your-repo.md`](https://github.com/nicolaguglielmi/lights-out/blob/v0.7.0/docs/use-on-your-repo.md) at v0.7.0. Edit that file in the repository, not this page.
+> Generated from [`docs/use-on-your-repo.md`](https://github.com/nicolaguglielmi/lights-out/blob/v0.8.0/docs/use-on-your-repo.md) at v0.8.0. Edit that file in the repository, not this page.
 
 # Use lights-out on your own codebase
 
@@ -37,7 +37,7 @@ Known limits today, before you start:
 
 - **No recordings of your repository.** Without a key, lights-out replays
   runs recorded on its own app. On an attached repository the crew stops
-  at L0 and says so; agents need L1 and a Gemini API key.
+  at L0 and says so; agents need L1 and a model key (`GEMINI_API_KEY`, or the key of the provider you choose).
 - **Release of a merged change is implemented, not run on your code.** For
   an attached repository the tower builds the merge commit from your own
   Containerfile, signs it and releases it (ADR 0043 §4); the bundled app
@@ -149,6 +149,20 @@ path, it drafts into the clone that is already attached. `./go gates` judges
 the last commit of that clone, with the draft as its contract. Neither
 command writes to your repository.
 
+For a first look, one command does both (ADR 0093 §5):
+
+```sh
+./go try ~/code/your-repo
+```
+
+It attaches the clone, drafts the contract, runs the eight gates on your
+last commit with that draft, and prints one line, `GO: try` or `NO-GO:
+try` with the gates' reason. Then it copies the draft to
+`.crew/try/<name>/.lights-out/`, detaches the clone, and prints the three
+commands that copy the draft into your repository and commit it. It
+refuses to start while another repository is attached: `./go detach`
+first.
+
 ### What init writes
 
 `.attached/.lights-out/` holds:
@@ -167,7 +181,7 @@ judge a false positive is excused by its fingerprint in
 `.lights-out/.gitleaksignore` (gitleaks' own format), which init never
 writes. The gate reads that file from the base of the range, never from
 the change it judges, so a change cannot excuse its own finding, and it
-still prints each excused finding on stderr ([ADR 0049](https://github.com/nicolaguglielmi/lights-out/blob/v0.7.0/docs/adr/0049-lights-out-judges-itself.md)).
+still prints each excused finding on stderr ([ADR 0049](https://github.com/nicolaguglielmi/lights-out/blob/v0.8.0/docs/adr/0049-lights-out-judges-itself.md)).
 
 The plane half is in section 2.
 
@@ -199,7 +213,7 @@ A ticket that removes tests on purpose (a dead feature, a refactor that
 merges two suites) says so in a `## Removes tests` section, list items of
 globs in the `## Perimeter` form. `test-weakening` excuses the files it
 matches and prints each one on stderr; without the section, nothing is
-excused ([ADR 0053](https://github.com/nicolaguglielmi/lights-out/blob/v0.7.0/docs/adr/0053-tests-that-prove-and-tickets-that-wait.md)).
+excused ([ADR 0053](https://github.com/nicolaguglielmi/lights-out/blob/v0.8.0/docs/adr/0053-tests-that-prove-and-tickets-that-wait.md)).
 
 The three `*_CMD` keys run from the repository's root. On the workbench and
 image forms they run from `WORKLOAD_TEST_ROOT`; `compose:` runs them where the
@@ -591,7 +605,7 @@ be inferred.
 | Your thresholds | `policy.env` | Nine keys (section 3) |
 | The hosts the worker may reach | `crew-egress.txt` | One `name:port` per line (section 2). A remote MCP server must be one of them |
 | The model and provider | the profile: `MODEL_PROVIDER`, `MODEL` | Per profile (`profiles/`), on the command line or in `.env` |
-| The harness | `AGENT_HARNESS` | `claude-code`, `codex`, `gemini-cli` (the default) or `antigravity-cli`; each takes one provider |
+| The harness | `AGENT_HARNESS` | `claude-code`, `codex`, `gemini-cli` (the default) or `antigravity-cli`; each takes one provider, except `claude-code`, which takes `anthropic` (`ANTHROPIC_API_KEY`) or `zai` (`ZAI_API_KEY`, GLM by Z.ai) |
 
 Every file under `.lights-out/` is high risk: a change to it goes to a
 human review whatever `RISK_AUTO_MERGE_LEVELS` says.
@@ -751,7 +765,7 @@ steps:
   - uses: actions/checkout@v7
     with:
       fetch-depth: 0
-  - uses: nicolaguglielmi/lights-out@v0.7.0
+  - uses: nicolaguglielmi/lights-out@v0.8.0
 ```
 
 - **The check run's summary** has one line per gate, the gates that did not
@@ -768,12 +782,12 @@ steps:
   that the tests a change adds or changes fail on its base.
   `test-integrity` runs test-weakening, then mutation on the changed lines.
 - **Two standalone Actions** run one of those each:
-  `nicolaguglielmi/lights-out/actions/test-proof@v0.7.0` and
-  `nicolaguglielmi/lights-out/actions/test-integrity@v0.7.0`. Their sources
+  `nicolaguglielmi/lights-out/actions/test-proof@v0.8.0` and
+  `nicolaguglielmi/lights-out/actions/test-integrity@v0.8.0`. Their sources
   are `actions/test-proof/` and `actions/test-integrity/`. Each also has a
   repository of its own for its Marketplace page, with a copy at the same
-  version: `nicolaguglielmi/test-proof@v0.7.0` and
-  `nicolaguglielmi/test-integrity@v0.7.0`.
+  version: `nicolaguglielmi/test-proof@v0.8.0` and
+  `nicolaguglielmi/test-integrity@v0.8.0`.
 - Linux runners only. The Action needs docker.
 - A fork PR's token cannot write checks. The post is skipped with a warning,
   and the job status still carries the verdict.
@@ -1134,14 +1148,27 @@ by `ci/outside.sh` in `./go ci`. Not proven: an outside `CODE_HOST`,
 `FLAGS`, `REGISTRY`). The register guards against mistakes and drift, not
 against whoever owns the checkout.
 
-## Your CI as a surface: Jenkins
+## Your CI as a surface
 
 Another CI can show the gates' verdict. It never gives it (ADR 0033, ADR
-0058 §6). [`surfaces/jenkins/Jenkinsfile`](https://github.com/nicolaguglielmi/lights-out/blob/v0.7.0/surfaces/jenkins/Jenkinsfile)
-is the recipe. The agent runs `lights-out gates`, prints the line, and
-posts it as the commit status `lights-out/jenkins`. It never posts `gates`
-or `review`, the contexts the tower posts, and the tower reads no commit
-status at all (`ci/outside.sh` checks both), so it never reads this one.
+0058 §6, ADR 0095). Each recipe below runs `lights-out gates` on the
+change, prints the one line, and posts it as a commit status under a
+context of its own. None posts `gates` or `review`, the contexts the tower
+posts, and the tower reads no commit status at all (`ci/outside.sh` checks
+both for every recipe), so it never reads these. Each posts `success` on a
+GO line only, and cuts the description to 140 characters.
+
+| CI | Recipe | Context | Proven by |
+|---|---|---|---|
+| Jenkins | [`surfaces/jenkins/Jenkinsfile`](https://github.com/nicolaguglielmi/lights-out/blob/v0.8.0/surfaces/jenkins/Jenkinsfile) | `lights-out/jenkins` | `./go demo-jenkins`: Jenkinsfile Runner on a local Gitea PR |
+| GitLab CI | [`surfaces/gitlab-ci/.gitlab-ci.yml`](https://github.com/nicolaguglielmi/lights-out/blob/v0.8.0/surfaces/gitlab-ci/.gitlab-ci.yml) | `lights-out/gitlab-ci` | `./go demo-gitlab-ci`: a real gitlab-runner on a local GitLab merge request |
+| CircleCI | [`surfaces/circleci/config.yml`](https://github.com/nicolaguglielmi/lights-out/blob/v0.8.0/surfaces/circleci/config.yml) | `lights-out/circleci` | `./go demo-circleci`: `circleci config validate`, and the recipe's step on a local Gitea PR; not a CircleCI run |
+
+Every demo runs this checkout's wrapper and, with
+`LIGHTS_OUT_IMAGE=localhost/lights-out-gates:dev` after `./go package-gates`,
+this commit's gates image, never a published version tag.
+
+### Jenkins
 
 The agent needs:
 
@@ -1152,14 +1179,62 @@ The agent needs:
   `LIGHTS_OUT_STATUS_TOKEN`. Environment variables, not build parameters:
   Jenkins drops the parameters of a job's first run.
 
-The status description is cut to 140 characters.
+`./go demo-jenkins` starts a Gitea of its own, makes `workloads/minimal` a
+repository with a PR, and has Jenkinsfile Runner judge it. It prints GO when
+Gitea shows the status on the PR head. The only official Jenkinsfile Runner
+image is old (2022, amd64, Java 8), so on arm64 it runs under emulation.
+Not proven: a real Jenkins controller.
 
-`./go demo-jenkins` proves the recipe on your machine. It starts a Gitea of
-its own, makes `workloads/minimal` a repository with a PR, and has
-Jenkinsfile Runner judge it. It prints GO when Gitea shows the status on
-the PR head. The only official Jenkinsfile Runner image is old (2022, amd64,
-Java 8), so on arm64 it runs under emulation. Not proven: a real Jenkins
-controller. The recipes for GitLab CI and CircleCI are not written.
+### GitLab CI
+
+Copy the recipe to `.gitlab-ci.yml` (or `include:` it). One job, on merge
+request pipelines only. It posts to GitLab's own commit status API as
+`lights-out/gitlab-ci`, `failed` on anything but GO.
+
+- **A token.** `LIGHTS_OUT_STATUS_TOKEN`, a masked CI/CD variable: a
+  project access token with the `api` scope. Without it the job's own
+  result still carries the verdict.
+- **An engine for the wrapper.** The job image is `docker:29-cli`. The
+  wrapper binds the checkout into a gates container, so the engine must see
+  the job's builds directory at the same path. Either the runner binds the
+  host's socket and shares `/builds` with the host (`volumes =
+  ["/var/run/docker.sock:/var/run/docker.sock", "/builds:/builds"]` in its
+  `config.toml`), or the job gets `services: [docker:29-dind]` with
+  `DOCKER_HOST: tcp://docker:2375`, which shares the builds directory with
+  the service. The proof uses the first; the second is not proven.
+- **The base.** `CI_MERGE_REQUEST_DIFF_BASE_SHA`, with `GIT_DEPTH: "0"` so
+  it is in the clone.
+
+`./go demo-gitlab-ci` starts GitLab CE (the gitlab adapter's image and
+settings, about 2.4 GB and four minutes: run it alone on a small VM) and a
+gitlab-runner v19.5.3 with the docker executor and socket binding, pushes
+`workloads/minimal` with the recipe, and opens a merge request. GitLab runs
+the pipeline. GO when the job printed a GO line and GitLab shows
+`lights-out/gitlab-ci` on the head with that line. `gitlab-ci-local` was not
+enough: its service containers do not get the job's build volume, so the
+recipe's engine wiring could not run there.
+
+### CircleCI
+
+Copy the recipe to `.circleci/config.yml`. It uses the `machine` executor:
+the wrapper binds the checkout into a gates container, which a remote
+Docker (`setup_remote_docker`) cannot see. It posts to a GitHub-shaped
+statuses endpoint, as the Jenkinsfile does. Set, in a context or the
+project's environment variables, `LIGHTS_OUT_STATUSES`
+(`https://api.github.com/repos/<owner>/<repo>/statuses`) and
+`LIGHTS_OUT_STATUS_TOKEN`. CircleCI exposes no pull request base, so the
+base is `LIGHTS_OUT_BASE`, else the merge base with
+`origin/$LIGHTS_OUT_BASE_BRANCH` (default `main`).
+
+`./go demo-circleci` is not a CircleCI run: `circleci local execute` cannot
+run a machine job, and the proof needs no account. It validates the file
+with `circleci config validate` (CLI 1.15.0, in its own image; CircleCI's
+API sometimes asks for a token, `CIRCLE_TOKEN`, and without one the GO line
+says the config was not validated), then runs the
+recipe's step, cut from the file between its `# lights-out:begin` and
+`# lights-out:end` lines, in a shell with git, curl, jq and the engine's
+socket, against a local Gitea PR. GO when Gitea shows `lights-out/circleci`
+with the line. Not proven: CircleCI's scheduler, checkout and contexts.
 
 ## When something does not fit
 
