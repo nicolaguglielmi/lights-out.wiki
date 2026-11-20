@@ -1,4 +1,4 @@
-> Generated from [`docs/use-on-your-repo.md`](https://github.com/nicolaguglielmi/lights-out/blob/v0.8.0/docs/use-on-your-repo.md) at v0.8.0. Edit that file in the repository, not this page.
+> Generated from [`docs/use-on-your-repo.md`](https://github.com/nicolaguglielmi/lights-out/blob/v0.8.1/docs/use-on-your-repo.md) at v0.8.1. Edit that file in the repository, not this page.
 
 # Use lights-out on your own codebase
 
@@ -31,7 +31,7 @@ The plane half (section 2) adds the services, the canary and the rollback.
 | The Codex plugin and the Gemini CLI extension (ADR 0069, amendment 2026-11-11) | **Verified** once on 2026-11-11, Codex 0.166.0 and Gemini CLI 0.61.0-preview.0 with the scripted model, each from a local copy of this repository: the gates line reached the model, and the hook stopped a commit that weakened a test. Not listed anywhere yet; the trust steps a person takes were not run |
 | An adapter outside the repository, admitted by the hash of its tree and a conformance GO (ADR 0058) | Proven for a StateStore, by `ci/outside.sh` in `./go ci`. Not proven for `CODE_HOST`, `DELIVERY` or `EVENT_BUS`; `AGENT_HARNESS` is refused |
 | Jenkins as a surface: the line posted as `lights-out/jenkins` | Proven with Jenkinsfile Runner by `./go demo-jenkins`. Not proven on a real Jenkins controller |
-| A codebase that was not written for lights-out | **Not yet proven.** It is the public legacy experiment (plan §14) |
+| A codebase that was not written for lights-out | **Tried once**, M24 on tenacity: ten small, low-risk tickets, one run per provider, merged 10 of 10 on Anthropic (`claude-code`) and 7 of 10 on Gemini (`gemini-cli`, three stopped at `TOKEN_BUDGET`). No review and no human gate ran; nothing was released ([the scoreboard](https://github.com/nicolaguglielmi/lights-out/blob/v0.8.1/docs/scoreboard/m24-tenacity.json)) |
 
 Known limits today, before you start:
 
@@ -181,7 +181,7 @@ judge a false positive is excused by its fingerprint in
 `.lights-out/.gitleaksignore` (gitleaks' own format), which init never
 writes. The gate reads that file from the base of the range, never from
 the change it judges, so a change cannot excuse its own finding, and it
-still prints each excused finding on stderr ([ADR 0049](https://github.com/nicolaguglielmi/lights-out/blob/v0.8.0/docs/adr/0049-lights-out-judges-itself.md)).
+still prints each excused finding on stderr ([ADR 0049](https://github.com/nicolaguglielmi/lights-out/blob/v0.8.1/docs/adr/0049-lights-out-judges-itself.md)).
 
 The plane half is in section 2.
 
@@ -213,7 +213,7 @@ A ticket that removes tests on purpose (a dead feature, a refactor that
 merges two suites) says so in a `## Removes tests` section, list items of
 globs in the `## Perimeter` form. `test-weakening` excuses the files it
 matches and prints each one on stderr; without the section, nothing is
-excused ([ADR 0053](https://github.com/nicolaguglielmi/lights-out/blob/v0.8.0/docs/adr/0053-tests-that-prove-and-tickets-that-wait.md)).
+excused ([ADR 0053](https://github.com/nicolaguglielmi/lights-out/blob/v0.8.1/docs/adr/0053-tests-that-prove-and-tickets-that-wait.md)).
 
 The three `*_CMD` keys run from the repository's root. On the workbench and
 image forms they run from `WORKLOAD_TEST_ROOT`; `compose:` runs them where the
@@ -765,7 +765,7 @@ steps:
   - uses: actions/checkout@v7
     with:
       fetch-depth: 0
-  - uses: nicolaguglielmi/lights-out@v0.8.0
+  - uses: nicolaguglielmi/lights-out@v0.8.1
 ```
 
 - **The check run's summary** has one line per gate, the gates that did not
@@ -782,18 +782,18 @@ steps:
   that the tests a change adds or changes fail on its base.
   `test-integrity` runs test-weakening, then mutation on the changed lines.
 - **Two standalone Actions** run one of those each:
-  `nicolaguglielmi/lights-out/actions/test-proof@v0.8.0` and
-  `nicolaguglielmi/lights-out/actions/test-integrity@v0.8.0`. Their sources
+  `nicolaguglielmi/lights-out/actions/test-proof@v0.8.1` and
+  `nicolaguglielmi/lights-out/actions/test-integrity@v0.8.1`. Their sources
   are `actions/test-proof/` and `actions/test-integrity/`. Each also has a
   repository of its own for its Marketplace page, with a copy at the same
-  version: `nicolaguglielmi/test-proof@v0.8.0` and
-  `nicolaguglielmi/test-integrity@v0.8.0`.
+  version: `nicolaguglielmi/test-proof@v0.8.1` and
+  `nicolaguglielmi/test-integrity@v0.8.1`.
 - Linux runners only. The Action needs docker.
 - A fork PR's token cannot write checks. The post is skipped with a warning,
   and the job status still carries the verdict.
 - A private package needs `docker login ghcr.io` before the Action.
 - The images are signed keyless; tags are mutable. To pin, set the `image`
-  input to a digest. The check is in [the README](https://github.com/nicolaguglielmi/lights-out/wiki/Home#1-gates-on-your-repository).
+  input to a digest. The check is in [the README](https://github.com/nicolaguglielmi/lights-out/wiki/Home#gates-on-your-repository).
 - Up to v0.2.0 the path was `nicolaguglielmi/lights-out/action@<tag>`. Those
   tags keep it.
 - **Proven on one outside repository**,
@@ -1111,6 +1111,93 @@ Limits:
 - The Action is the real gate. The hook is a convenience, and the light tier
   is not the judge.
 
+### Plain git hooks
+
+No coding agent and no CI needed: git's own hooks run the same gates on any
+repository with a `.lights-out/` contract. There are two recipes:
+
+- `pre-commit` runs the light tier on what the commit stages. It takes
+  seconds and needs no engine.
+- `pre-push` runs the full gates from the image, with the wrapper, on what
+  the push sends. It takes minutes and needs podman or docker.
+
+Install the light tier and the wrapper as above.
+
+```sh
+#!/bin/sh
+# pre-commit: lights-out's light tier on what this commit stages.
+# Nothing staged (a reworded --amend): nothing to judge.
+git diff --cached --quiet && exit 0
+exec lights-out-gates --light STAGED=1
+```
+
+```sh
+#!/bin/sh
+# pre-push: lights-out's full gates on each branch this push sends.
+# git gives one line per ref on stdin: <local ref> <local sha> <remote ref> <remote sha>
+while read -r _ local _ remote; do
+  case $local in *[!0]*) ;; *) continue ;; esac   # a delete: nothing to judge
+  case $remote in
+    *[!0]*) base=$remote ;;                         # an update: what the remote lacks
+    *) base=$(git merge-base "$local" "refs/remotes/$1/HEAD" 2>/dev/null) || base= ;;  # a new branch
+  esac
+  # </dev/null: the engine would read the rest of git's lines
+  lights-out gates ${base:+BASE="$base"} HEAD="$local" </dev/null || exit 1
+done
+```
+
+Save each as `.git/hooks/pre-commit` and `.git/hooks/pre-push`, then make
+them executable with `chmod +x`. To share them with the team, commit them
+under `.githooks/` instead. Each clone then runs `git config core.hooksPath
+.githooks` once, because git never turns on a cloned repository's hooks by
+itself.
+
+`git commit -a` and `git commit <path>` are judged on what they stage,
+because git hands the hook the commit's own index. The agent recipes above
+do not get that. A new branch is judged from its merge-base with the
+remote's `HEAD`. If `refs/remotes/origin/HEAD` is missing, `git remote
+set-head origin --auto` sets it; without it, only the branch's last commit
+is judged.
+
+**Verified on 2026-11-19, on a Mac** (podman 6.1.4, podman machine with
+libkrun). Each recipe was copied from this page into `.git/hooks/`.
+
+- `pre-commit` ran with `lights-out-gates` 0.8.0 from PyPI on a scratch
+  repository with a contract:
+  - a staged change that removed an assertion was refused, also when it came
+    from `git commit -a`;
+  - a clean change landed;
+  - a reworded `--amend` was not judged.
+- `pre-push` ran with the wrapper and the 0.8.0 gates image on a copy of
+  `workloads/minimal` with the contract `lights-out init` drafted, pushing
+  to a local bare remote:
+  - a change with its test passed in 24 s;
+  - a change that removed an assertion was refused in 2 s, and the remote
+    stayed where it was;
+  - a new branch of two commits was judged from its merge-base, `GO` in 19 s.
+
+`core/tests/test_git_hooks.py` runs both recipes from this page on every
+`./go ci`. The pre-push one runs there with a stand-in for the wrapper.
+
+Limits:
+
+- `--no-verify` skips both. The Action is the real gate.
+- With staged changes, `git commit --amend` judges only what is newly
+  staged, not the whole amended commit.
+- The light tier runs no code of your repository. Add `TEST_ON_HOST=1` to
+  the pre-commit line to run your suite on your machine as well (section
+  above).
+- The full variant's every run is cold, once per branch pushed.
+- On podman machine, for 4 to 5 s after a commit or a `git switch`, the
+  container does not see the file git just replaced: `.git/HEAD`, the
+  branch's ref. An image that carries `core/await-head.sh` waits for it, up
+  to 15 s, with one line on stderr. An older one, 0.8.0 among them, refuses
+  with `NO-GO: gates — the current directory is not a git repository with a
+  commit`: push again. This was measured on 2026-11-19 and 2026-11-20 on the
+  Mac above; Linux was not checked. With an image built from main on
+  2026-11-20, the new-branch push above waited for `.git/HEAD` and was GO
+  in 10 s.
+
 ## Your own adapter, outside the repository
 
 A port is a plugin, and you can keep yours in a directory of your own
@@ -1160,9 +1247,9 @@ GO line only, and cuts the description to 140 characters.
 
 | CI | Recipe | Context | Proven by |
 |---|---|---|---|
-| Jenkins | [`surfaces/jenkins/Jenkinsfile`](https://github.com/nicolaguglielmi/lights-out/blob/v0.8.0/surfaces/jenkins/Jenkinsfile) | `lights-out/jenkins` | `./go demo-jenkins`: Jenkinsfile Runner on a local Gitea PR |
-| GitLab CI | [`surfaces/gitlab-ci/.gitlab-ci.yml`](https://github.com/nicolaguglielmi/lights-out/blob/v0.8.0/surfaces/gitlab-ci/.gitlab-ci.yml) | `lights-out/gitlab-ci` | `./go demo-gitlab-ci`: a real gitlab-runner on a local GitLab merge request |
-| CircleCI | [`surfaces/circleci/config.yml`](https://github.com/nicolaguglielmi/lights-out/blob/v0.8.0/surfaces/circleci/config.yml) | `lights-out/circleci` | `./go demo-circleci`: `circleci config validate`, and the recipe's step on a local Gitea PR; not a CircleCI run |
+| Jenkins | [`surfaces/jenkins/Jenkinsfile`](https://github.com/nicolaguglielmi/lights-out/blob/v0.8.1/surfaces/jenkins/Jenkinsfile) | `lights-out/jenkins` | `./go demo-jenkins`: Jenkinsfile Runner on a local Gitea PR |
+| GitLab CI | [`surfaces/gitlab-ci/.gitlab-ci.yml`](https://github.com/nicolaguglielmi/lights-out/blob/v0.8.1/surfaces/gitlab-ci/.gitlab-ci.yml) | `lights-out/gitlab-ci` | `./go demo-gitlab-ci`: a real gitlab-runner on a local GitLab merge request |
+| CircleCI | [`surfaces/circleci/config.yml`](https://github.com/nicolaguglielmi/lights-out/blob/v0.8.1/surfaces/circleci/config.yml) | `lights-out/circleci` | `./go demo-circleci`: `circleci config validate`, and the recipe's step on a local Gitea PR; not a CircleCI run |
 
 Every demo runs this checkout's wrapper and, with
 `LIGHTS_OUT_IMAGE=localhost/lights-out-gates:dev` after `./go package-gates`,

@@ -1,4 +1,4 @@
-> Generated from [`docs/ARCHITECTURE.md`](https://github.com/nicolaguglielmi/lights-out/blob/v0.8.0/docs/ARCHITECTURE.md) at v0.8.0. Edit that file in the repository, not this page.
+> Generated from [`docs/ARCHITECTURE.md`](https://github.com/nicolaguglielmi/lights-out/blob/v0.8.1/docs/ARCHITECTURE.md) at v0.8.1. Edit that file in the repository, not this page.
 
 # Architecture
 
@@ -12,8 +12,8 @@ The core knows no vendor. Every integration sits behind a port with at least two
 | `AgentHarness` | `replay`, `gemini-cli`, `claude-code`, `codex`, `antigravity-sdk`, `adk` | `replay`: copies fixture files from `fixtures/<ticket>/<role>/`; `gemini-cli`: runs a Gemini CLI container session with role prompt and budgets, records transcript and events; `claude-code` and `codex`: the same contract with Claude Code 2.1.311 (provider `anthropic`) or Codex 0.166.0 (provider `openai`), one provider per harness, the guard in the CLI's `PreToolUse` hook and the container as the boundary (ADR 0041); coding roles produce `OUT/patch`, `pr.json`, `run.json`; review roles produce `OUT/final.md` (first line APPROVED or CHANGES-REQUESTED, rest reason), `input_sha256` (sha256 of the document), `run.json`; `adk`: no workspace; `INPUT` file → `OUT/calls.json`, `final.md`, `run.json`; a role selects it with `HARNESS=adk` in its role.env (ADR 0020 §1); review roles use `HARNESS=gemini-cli` (ADR 0021 §3) |
 | `CodeHost` | `gitea`, `github` | `gitea`: bootstrap (admin user, repo, Actions off), clone-url, push, open-pr, status, merge, pr; `github` (M21, ADR 0043): the same eight verbs (bootstrap, clone-url, push, open-pr, status, merge, pr, await), plus ready.sh, env.sh and credential.sh, on GitHub's REST API. Serves an attached repository only. Bootstrap creates and pushes nothing: it checks that the clone's HEAD is the default branch head and refuses otherwise. open-pr bases on the default branch; status descriptions are cut to 140 characters; merge sends `merge_method=merge` with `sha=<judged head>`; pr reports `merge_sha` null until merged |
 | `Tracker` | `file`, `github-issues`, `linear` | `file`: reads `tickets/<id>.md` (`get.sh`) and writes a new one (`put.sh <title> <origin>`, body on stdin, idempotent on the origin; M22); others read from external service |
-| `EventBus` | `spool`, `pubsub-emulator`, `pubsub` | Verbs: `publish`, `pull`, `ack`; `spool` (L0/L1 default): a queue in one SQLite file, `.crew/spool.sqlite`, leases of 600 s; `pubsub-emulator` opt-in, behind the compose profile `emulators` ([ADR 0060](https://github.com/nicolaguglielmi/lights-out/blob/v0.8.0/docs/adr/0060-the-lean-plane.md)) |
-| `StateStore` | `sqlite`, `firestore-emulator`, `firestore` | Verbs: `get`, `put`, `delete`; `sqlite` (L0/L1 default): one file, `.crew/state.sqlite`, that outlives `./go down`; `firestore-emulator` opt-in, behind the compose profile `emulators` ([ADR 0060](https://github.com/nicolaguglielmi/lights-out/blob/v0.8.0/docs/adr/0060-the-lean-plane.md)) |
+| `EventBus` | `spool`, `pubsub-emulator`, `pubsub` | Verbs: `publish`, `pull`, `ack`; `spool` (L0/L1 default): a queue in one SQLite file, `.crew/spool.sqlite`, leases of 600 s; `pubsub-emulator` opt-in, behind the compose profile `emulators` ([ADR 0060](https://github.com/nicolaguglielmi/lights-out/blob/v0.8.1/docs/adr/0060-the-lean-plane.md)) |
+| `StateStore` | `sqlite`, `firestore-emulator`, `firestore` | Verbs: `get`, `put`, `delete`; `sqlite` (L0/L1 default): one file, `.crew/state.sqlite`, that outlives `./go down`; `firestore-emulator` opt-in, behind the compose profile `emulators` ([ADR 0060](https://github.com/nicolaguglielmi/lights-out/blob/v0.8.1/docs/adr/0060-the-lean-plane.md)) |
 | `Orchestrator` | `inproc`, `cloud-workflows` | Verbs: `inproc/run.sh` |
 | `Delivery` | `envoy-canary`, `cloud-deploy` | Stages, promote, rollback |
 | `Metrics` | `promql`, `prometheus`, `managed-prometheus` | Same PromQL query; `promql` asks `METRICS_URL`, any Prometheus-compatible endpoint; `prometheus` is its case at `http://$PLANE_HOST:9090` (M22) |
@@ -39,7 +39,7 @@ Every `Delivery` adapter must pass `gates/delivery-conformance.sh` to count as o
 
 ## Levels and Profiles
 
-Four integration levels, each a profile (`profiles/l0.env` … `profiles/l3.env`). The Makefile selects one with `PROFILE ?= l0` and exports it. Adapter choices come from environment variables named after the ports above, except for the `Workload` port: it is chosen by `WORKLOAD=<dir>` (default `app`), not by the profile — it is the same workload at every level. See [ADR 0001](https://github.com/nicolaguglielmi/lights-out/blob/v0.8.0/docs/adr/0001-profiles-and-single-makefile.md) and [ADR 0030](https://github.com/nicolaguglielmi/lights-out/blob/v0.8.0/docs/adr/0030-workload-port.md).
+Four integration levels, each a profile (`profiles/l0.env` … `profiles/l3.env`). The Makefile selects one with `PROFILE ?= l0` and exports it. Adapter choices come from environment variables named after the ports above, except for the `Workload` port: it is chosen by `WORKLOAD=<dir>` (default `app`), not by the profile — it is the same workload at every level. See [ADR 0001](https://github.com/nicolaguglielmi/lights-out/blob/v0.8.1/docs/adr/0001-profiles-and-single-makefile.md) and [ADR 0030](https://github.com/nicolaguglielmi/lights-out/blob/v0.8.1/docs/adr/0030-workload-port.md).
 
 *Amended 2026-09-20 (ADR 0022, 0028).* L0 and L1 are the whole product: every capability, no account, no key. L2 and L3 replace containers with managed services and add nothing the local plane lacks. ADR 0028's split, gcloud and terraform in a cloud image of their own that only L2 and L3 would build, is not in the tree: both are in the one workbench image (`workbench/Containerfile`), which every level builds.
 
@@ -47,9 +47,9 @@ Four integration levels, each a profile (`profiles/l0.env` … `profiles/l3.env`
 
 1. **One PromQL file:** `verify/slo.promql` is the only query that decides if the canary passes. It runs identically on Prometheus local (L0/L1) and on Managed Prometheus (L2/L3). This is the line that prevents L0 and L2 from diverging. At L2 this means Cloud Deploy's own `verify` stanza stays off: `core/launchpad.sh` decides at every level (ADR 0027 §3).
 
-2. **One CI, run the same way everywhere:** `.github/workflows/ci.yml`'s `ci` job runs `./go ci`, and so does a laptop; the workflows run on GitHub Actions. Each check runs once: `ci` keeps every check's stdout and exit code under `.crew/ci/` for the length of the run, and `contract`, the last check, judges those records for the one-line output contract instead of running the checks again; `./go ci-contract` alone runs every gate cold ([ADR 0062](https://github.com/nicolaguglielmi/lights-out/blob/v0.8.0/docs/adr/0062-contract-judges-the-run.md)). Since [ADR 0060](https://github.com/nicolaguglielmi/lights-out/blob/v0.8.0/docs/adr/0060-the-lean-plane.md) no runner executes them inside the plane (the L0 Gitea runner, whose last job was `image`, [ADR 0039](https://github.com/nicolaguglielmi/lights-out/blob/v0.8.0/docs/adr/0039-the-gitea-runner-runs-only-the-image-job.md), is gone). See [ADR 0002](https://github.com/nicolaguglielmi/lights-out/blob/v0.8.0/docs/adr/0002-self-ci-is-make-ci.md).
+2. **One CI, run the same way everywhere:** `.github/workflows/ci.yml`'s `ci` job runs `./go ci`, and so does a laptop; the workflows run on GitHub Actions. Each check runs once: `ci` keeps every check's stdout and exit code under `.crew/ci/` for the length of the run, and `contract`, the last check, judges those records for the one-line output contract instead of running the checks again; `./go ci-contract` alone runs every gate cold ([ADR 0062](https://github.com/nicolaguglielmi/lights-out/blob/v0.8.1/docs/adr/0062-contract-judges-the-run.md)). Since [ADR 0060](https://github.com/nicolaguglielmi/lights-out/blob/v0.8.1/docs/adr/0060-the-lean-plane.md) no runner executes them inside the plane (the L0 Gitea runner, whose last job was `image`, [ADR 0039](https://github.com/nicolaguglielmi/lights-out/blob/v0.8.1/docs/adr/0039-the-gitea-runner-runs-only-the-image-job.md), is gone). See [ADR 0002](https://github.com/nicolaguglielmi/lights-out/blob/v0.8.1/docs/adr/0002-self-ci-is-make-ci.md).
 
-3. **Nothing reaches staging unsigned:** the `Registry` port signs what it publishes and `core/launchpad.sh` verifies the signature before the first traffic, at every level — a local key pair at L0/L1, a KMS key at L2, the same cosign command. An unsigned image is `NO-GO: launchpad — unsigned image`. See [ADR 0022](https://github.com/nicolaguglielmi/lights-out/blob/v0.8.0/docs/adr/0022-local-first-cloud-optional.md) and [ADR 0025](https://github.com/nicolaguglielmi/lights-out/blob/v0.8.0/docs/adr/0025-release-artefact-build-sign-verify.md).
+3. **Nothing reaches staging unsigned:** the `Registry` port signs what it publishes and `core/launchpad.sh` verifies the signature before the first traffic, at every level — a local key pair at L0/L1, a KMS key at L2, the same cosign command. An unsigned image is `NO-GO: launchpad — unsigned image`. See [ADR 0022](https://github.com/nicolaguglielmi/lights-out/blob/v0.8.1/docs/adr/0022-local-first-cloud-optional.md) and [ADR 0025](https://github.com/nicolaguglielmi/lights-out/blob/v0.8.1/docs/adr/0025-release-artefact-build-sign-verify.md).
 
 ## Toolchain and Entrypoint
 
@@ -63,11 +63,11 @@ Four integration levels, each a profile (`profiles/l0.env` … `profiles/l3.env`
 
 For `engine-compat` and `demo`, `./go` runs `ci/engine-compat.sh` on the host first.
 
-See [ADR 0004](https://github.com/nicolaguglielmi/lights-out/blob/v0.8.0/docs/adr/0004-containerised-toolchain.md).
+See [ADR 0004](https://github.com/nicolaguglielmi/lights-out/blob/v0.8.1/docs/adr/0004-containerised-toolchain.md).
 
 ## Human gate
 
-`core/launchpad.sh` writes `RELEASE_RECORD` (`.crew/release.json`) with the release outcome and metrics at each stage. `core/promote.sh` is go-for-launch: it reads the record, checks that the canary is held (not rolled back), runs the release role (at L1+) or renders the brief from the record (at L0), prints it, and asks for a human answer: `GO_FOR_LAUNCH=GO|NO-GO` if set, else one line from the terminal, else NO-GO. `GO` shifts the canary to 100% of traffic; `NO-GO` rolls it back. `demo-launch` proves this flow mechanically and runs on every push in the `launch` CI job. See [ADR 0020](https://github.com/nicolaguglielmi/lights-out/blob/v0.8.0/docs/adr/0020-adk-agents-and-go-for-launch-at-m7.md) §4.
+`core/launchpad.sh` writes `RELEASE_RECORD` (`.crew/release.json`) with the release outcome and metrics at each stage. `core/promote.sh` is go-for-launch: it reads the record, checks that the canary is held (not rolled back), runs the release role (at L1+) or renders the brief from the record (at L0), prints it, and asks for a human answer: `GO_FOR_LAUNCH=GO|NO-GO` if set, else one line from the terminal, else NO-GO. `GO` shifts the canary to 100% of traffic; `NO-GO` rolls it back. `demo-launch` proves this flow mechanically and runs on every push in the `launch` CI job. See [ADR 0020](https://github.com/nicolaguglielmi/lights-out/blob/v0.8.1/docs/adr/0020-adk-agents-and-go-for-launch-at-m7.md) §4.
 
 ## Demo Stages
 
@@ -90,7 +90,7 @@ See [ADR 0004](https://github.com/nicolaguglielmi/lights-out/blob/v0.8.0/docs/ad
 
 `demo-launch` is not a stage of `./go demo` (ADR 0020 §4); it runs in the `launch` CI job to prove go-for-launch on every push. Neither is `delivery-conformance` (ADR 0026 §4).
 
-See [ADR 0003](https://github.com/nicolaguglielmi/lights-out/blob/v0.8.0/docs/adr/0003-make-demo-before-m3.md).
+See [ADR 0003](https://github.com/nicolaguglielmi/lights-out/blob/v0.8.1/docs/adr/0003-make-demo-before-m3.md).
 
 ## PR gates
 
@@ -100,7 +100,7 @@ The `risk` gate is unique: it always GO when it classifies (the verdict is the c
 
 Eleven committed fixture PRs prove both verdicts on real gate failures: `honest-fix` and `fake-test` resolve the same bug (ticket 0001) with adequate and inadequate tests; `migration`, `sast-finding`, `vulnerable-dep`, and `failing-test` each trigger a different gate; `test-passes-on-base`, `assertion-removed` and `test-edited` prove `test-proof` and `test-weakening` failing and passing (ADR 0053); `sast-inherited` and `sast-added-on-red-base` run on a base already red at `sast` and prove the gate judges the diff (ADR 0072). Fixtures are git-format-patch patches applied in detached worktrees, with expected JSON outcomes recorded in `expect` files; `./go demo-gates` runs them all and asserts success.
 
-See [ADR 0015](https://github.com/nicolaguglielmi/lights-out/blob/v0.8.0/docs/adr/0015-pr-gates-at-m4.md) and [ADR 0016](https://github.com/nicolaguglielmi/lights-out/blob/v0.8.0/docs/adr/0016-risk-model-and-merge-policy.md).
+See [ADR 0015](https://github.com/nicolaguglielmi/lights-out/blob/v0.8.1/docs/adr/0015-pr-gates-at-m4.md) and [ADR 0016](https://github.com/nicolaguglielmi/lights-out/blob/v0.8.1/docs/adr/0016-risk-model-and-merge-policy.md).
 
 ## Crew flow
 
@@ -120,20 +120,20 @@ Eight services in `compose.yaml`:
 | Envoy admin | 9901 | Runtime config: `GET /runtime` reads weights, `POST /runtime_modify` shifts traffic |
 | backend | implicit | Stable revision at port 8000 inside compose |
 | backend-canary | implicit | Canary revision (started on-demand by deploy); at port 8000 inside compose |
-| Gitea | 3000 | Rootless, sqlite; Actions off, no runner: the release step builds the merge itself ([ADR 0060](https://github.com/nicolaguglielmi/lights-out/blob/v0.8.0/docs/adr/0060-the-lean-plane.md)) |
+| Gitea | 3000 | Rootless, sqlite; Actions off, no runner: the release step builds the merge itself ([ADR 0060](https://github.com/nicolaguglielmi/lights-out/blob/v0.8.1/docs/adr/0060-the-lean-plane.md)) |
 | Prometheus | 9090 | Scrapes both backends every 5 s; canary and stable tell apart by `service_version` label via `target_info` join |
 | Zot | 5050 | OCI registry, empty until a merged PR is built into an image (M5 at the earliest); 5000 is macOS AirPlay |
 | flagd | 8016 | OFREP; serves the active workload's `flags/flags.json` (`$WORKLOAD/flags/flags.json`, bind-mounted dynamically), the one bind mount |
 | Pub/Sub emulator | 8085 | Opt-in (`EVENT_BUS=pubsub-emulator`, compose profile `emulators`): event bus for the tower's step events (topic `tower`, subscription `tower-inproc`) |
 | Firestore emulator | 8086 | Opt-in (`STATE_STORE=firestore-emulator`, compose profile `emulators`): one JSON document per ticket (`tickets/<id>`) |
 
-At L0 and L1 the tower's documents and its step events are files, not services: `.crew/state.sqlite` (`sqlite`) and `.crew/spool.sqlite` (`spool`), which no harness container mounts ([ADR 0060](https://github.com/nicolaguglielmi/lights-out/blob/v0.8.0/docs/adr/0060-the-lean-plane.md)).
+At L0 and L1 the tower's documents and its step events are files, not services: `.crew/state.sqlite` (`sqlite`) and `.crew/spool.sqlite` (`spool`), which no harness container mounts ([ADR 0060](https://github.com/nicolaguglielmi/lights-out/blob/v0.8.1/docs/adr/0060-the-lean-plane.md)).
 
 Vendor config lives in `adapters/<name>/`, copied into images at build; one bind mount (the active workload's `flags/`) into flagd. Readiness: `adapters/<name>/ready.sh`, run by `make up` for the adapters the profile selects.
 
-The canary revision is the same image as stable, with the workload's kill-switch flag (for the app, `waitlist`) targeted at its canary version (for the app, `0.2.0-waitlist`); the Workload port generalizes this (ADR 0030). The controller `core/launchpad.sh` shifts traffic through Envoy's admin API and evaluates `verify/slo.sh` at each stage. With `DAST=on` (off by default at every level), `core/launchpad.sh` first runs `verify/dast.sh` at staging, after `deploy.sh` and before the shift to 5%: ZAP's passive baseline scan of the stable and of the canary (through `canary-url.sh`), NO-GO only for an alert the canary has and the stable lacks (ADR 0072 §3). `DAST=on` with a Delivery adapter that has no `canary-url.sh` is refused before staging. Automatic rollback on a verify NO-GO, and on a stage that cannot be judged because a Metrics query failed: that one prints `cannot judge`, never a verdict ([ADR 0066](https://github.com/nicolaguglielmi/lights-out/blob/v0.8.0/docs/adr/0066-a-canary-that-cannot-be-judged.md)).
+The canary revision is the same image as stable, with the workload's kill-switch flag (for the app, `waitlist`) targeted at its canary version (for the app, `0.2.0-waitlist`); the Workload port generalizes this (ADR 0030). The controller `core/launchpad.sh` shifts traffic through Envoy's admin API and evaluates `verify/slo.sh` at each stage. With `DAST=on` (off by default at every level), `core/launchpad.sh` first runs `verify/dast.sh` at staging, after `deploy.sh` and before the shift to 5%: ZAP's passive baseline scan of the stable and of the canary (through `canary-url.sh`), NO-GO only for an alert the canary has and the stable lacks (ADR 0072 §3). `DAST=on` with a Delivery adapter that has no `canary-url.sh` is refused before staging. Automatic rollback on a verify NO-GO, and on a stage that cannot be judged because a Metrics query failed: that one prints `cannot judge`, never a verdict ([ADR 0066](https://github.com/nicolaguglielmi/lights-out/blob/v0.8.1/docs/adr/0066-a-canary-that-cannot-be-judged.md)).
 
-See [ADR 0012](https://github.com/nicolaguglielmi/lights-out/blob/v0.8.0/docs/adr/0012-l0-plane-layout-runner-envoy-readiness.md), [ADR 0013](https://github.com/nicolaguglielmi/lights-out/blob/v0.8.0/docs/adr/0013-launchpad-canary-verify-rollback-at-l0.md), [ADR 0014](https://github.com/nicolaguglielmi/lights-out/blob/v0.8.0/docs/adr/0014-prove-the-go-branch-with-demo-hold.md), [ADR 0066](https://github.com/nicolaguglielmi/lights-out/blob/v0.8.0/docs/adr/0066-a-canary-that-cannot-be-judged.md).
+See [ADR 0012](https://github.com/nicolaguglielmi/lights-out/blob/v0.8.1/docs/adr/0012-l0-plane-layout-runner-envoy-readiness.md), [ADR 0013](https://github.com/nicolaguglielmi/lights-out/blob/v0.8.1/docs/adr/0013-launchpad-canary-verify-rollback-at-l0.md), [ADR 0014](https://github.com/nicolaguglielmi/lights-out/blob/v0.8.1/docs/adr/0014-prove-the-go-branch-with-demo-hold.md), [ADR 0066](https://github.com/nicolaguglielmi/lights-out/blob/v0.8.1/docs/adr/0066-a-canary-that-cannot-be-judged.md).
 
 ## Status
 
