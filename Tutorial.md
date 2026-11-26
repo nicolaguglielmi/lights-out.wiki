@@ -1,4 +1,4 @@
-> Generated from [`docs/tutorial.md`](https://github.com/nicolaguglielmi/lights-out/blob/v0.8.1/docs/tutorial.md) at v0.8.1. Edit that file in the repository, not this page.
+> Generated from [`docs/tutorial.md`](https://github.com/nicolaguglielmi/lights-out/blob/v0.9.0/docs/tutorial.md) at v0.9.0. Edit that file in the repository, not this page.
 
 # Tutorial: lights-out in one sitting
 
@@ -35,7 +35,7 @@ guide](https://github.com/nicolaguglielmi/lights-out/wiki/Use-it-on-your-own-cod
 
 Levels 0 to 4 need no API key and no cloud account. Level 5 needs a key.
 The times are the commands' measured times plus the reading and writing a
-level asks of you ([ADR 0097](https://github.com/nicolaguglielmi/lights-out/blob/v0.8.1/docs/adr/0097-from-zero-to-hero-and-a-start-with-nothing-installed.md) §1d).
+level asks of you ([ADR 0097](https://github.com/nicolaguglielmi/lights-out/blob/v0.9.0/docs/adr/0097-from-zero-to-hero-and-a-start-with-nothing-installed.md) §1d).
 
 ### Level 0: See it
 
@@ -125,9 +125,11 @@ GO: demo, milestone M9, 427s to rollback (budget 900s, plan §2)
 14 s on a laptop with the toolchain image already built (40 s the first time); the Action posted its check on a pull request in
 37 s ([the probe](https://github.com/nicolaguglielmi/lights-out-probe/pull/1)).
 
-**You need:** your repository, Python or JavaScript, with its tests. From
+**You need:** your repository (Python, JavaScript, TypeScript or Go), with its tests. From
 a clone of lights-out, nothing more. Without one: the GitHub Action on
-your pull requests, or the `lights-out` wrapper with podman or docker.
+your pull requests, or `uv tool install lights-out-gates` (which installs
+both the `lights-out` wrapper for podman or docker and `lights-out-gates
+--light`; standalone `curl` fallback below).
 
 **You will see:** a contract drafted for your repository (`.lights-out/`,
 with where every value comes from), the eight gates on your last commit,
@@ -165,7 +167,7 @@ interview replays the one recorded on the committed request.
 
 **You will see:** how lights-out decides, and where you change it. The
 thresholds are in `policy.env`, each with where it comes from: the
-bundled app's is [`policy/`](https://github.com/nicolaguglielmi/lights-out/tree/v0.8.1/policy), yours goes in
+bundled app's is [`policy/`](https://github.com/nicolaguglielmi/lights-out/tree/v0.9.0/policy), yours goes in
 `.lights-out/policy.env` ([the guide, section 3](https://github.com/nicolaguglielmi/lights-out/wiki/Use-it-on-your-own-codebase#3-your-thresholds-policyenv)).
 A ticket is one Markdown file with its criteria and its perimeter
 ([write the ticket](#write-the-ticket)). And when a client has words, not
@@ -213,22 +215,17 @@ fixtures judged by the eight gates.
 **Go deeper:** [the plane half](https://github.com/nicolaguglielmi/lights-out/wiki/Use-it-on-your-own-codebase#2-the-plane-half),
 [attach it and prove the plane on it](https://github.com/nicolaguglielmi/lights-out/wiki/Use-it-on-your-own-codebase#attach-it-and-prove-the-plane-on-it).
 
-Nothing in the plane half is drafted for you, on purpose: a guessed
-compose file would bring up a plane whose canary cannot be judged (ADR
-0097 §4). Start from the example instead, which works:
+When your repository has a root or selected sub-service `Containerfile` or `Dockerfile`, `init`
+also drafts the plane half (`compose.yaml` with commented Postgres/Redis/MySQL dependency hints detected from `.env.example` or compose files, `flags/flags.json`,
+`SMOKE_AUTH_HEADER`-aware `smoke.sh` and `load.sh`, and commented `crew-egress.txt.example`) beside the gates half ([ADR 0100](https://github.com/nicolaguglielmi/lights-out/blob/v0.9.0/docs/adr/0100-init-drafts-the-plane-half.md), [ADR 0110](https://github.com/nicolaguglielmi/lights-out/blob/v0.9.0/docs/adr/0110-stateful-monorepo-rust-java-and-js-managers.md)). For monorepos, set `INIT_SERVICE=<subdir>` to target one service explicitly, across Python, JS/TS (`npm`, `pnpm`, `yarn`, `bun`), Go, Rust (`Cargo.toml` + `Cargo.lock`), and Java (Maven/Gradle). When running via the standalone wrapper, use `lights-out gates --engine` when your contract selects a `compose:` or custom image toolchain ([ADR 0108](https://github.com/nicolaguglielmi/lights-out/blob/v0.9.0/docs/adr/0108-start-plan-wiring-wrapper-engine-gates-and-promote-clarity.md)).
+Inspect and tailor the drafted probes/scripts before rollout, or copy
+from `workloads/plain/` or `workloads/minimal/`:
 
-1. Copy `workloads/minimal/.lights-out/compose.yaml`, `flags/flags.json`,
-   `smoke.sh` and `load.sh` into your `.lights-out/`, and change the
-   service's build context and port.
-2. Your service answers `GET /healthz` and `GET /metrics` on `:8000`
-   (`workloads/minimal/minimal/app.py` does both).
-3. Its metrics are the OTel HTTP server histogram with
-   `target_info{service_version}`: `./go verify` reads exactly that
-   (`verify/slo.promql`), and `GO: metric-shape` below checks it first.
-4. It reads one kill switch from flagd, on for `CANARY_VERSION`
-   (`WORKLOAD_KILL_SWITCH` in `workload.env`): that is how the demo makes
-   a canary fail. Add one fixture under `fixtures/gates/`, a `git
-   format-patch` and the verdict you expect.
+1. Copy `workloads/plain/.lights-out/compose.yaml` (or `workloads/minimal/.lights-out/compose.yaml` if using flagd), `flags/flags.json`,
+   `smoke.sh` and `load.sh` into your `.lights-out/` if starting manually, and set the service's build context.
+2. Your service answers the probe declared in `WORKLOAD_HEALTH_PROBE` (defaults to `GET /healthz`, 2xx–3xx, or `tcp:<port>`) on `:8000` (`workloads/plain/` uses `http:/ok` with zero OTel, `/metrics`, or JSON `/healthz`; Kubernetes adapters still read `/healthz` and `/metrics`).
+3. On L0 Envoy, traffic, 5xx, and p95 latency come straight from the proxy (`verify/slo.promql`), verified first by `GO: metric-shape` (`./go demo-seam-plain` proves this without app instrumentation).
+4. Optionally, an app can read a kill-switch flag from flagd, on for `CANARY_VERSION` (`WORKLOAD_KILL_SWITCH` in `workload.env`, as `workloads/minimal/` does), and expose fixtures under `fixtures/gates/` (`git format-patch` + expected verdict).
 
 ```sh
 ./go attach ~/code/your-repo
@@ -291,7 +288,15 @@ Rollouts) or your own CI (GitLab CI, Jenkins, CircleCI).
 **You will see:** the same gates and the same human gate where you
 already ship. With Flagger, Flagger's own analysis rolls a failing canary
 back, and its promotion waits at lights-out's gate for a person. On your
-CI, the gates' line posted as a commit status.
+CI, the gates' line posted as a commit status. For cloud accounts, stage a
+cloud Delivery plugin (`./go cloud-setup CLOUD=gcp-cloud-deploy --slo-mode proxy`),
+pair it with remote OCI distribution (`REGISTRY=oci-registry`,
+`./go registry-conformance`) and daemonless/HTTP flags (`FLAGS=flags-file` /
+`flags-http`, `./go flags-conformance`) ([ADR 0107](https://github.com/nicolaguglielmi/lights-out/blob/v0.9.0/docs/adr/0107-cloud-registry-flags-and-proxy-slos.md)),
+explore the animated `#hive` onboarding tour and wizard in `./go console`, and
+adapt OIDC reverse-proxy templates under `deploy/proxy/` ([ADR 0111](https://github.com/nicolaguglielmi/lights-out/blob/v0.9.0/docs/adr/0111-hive-guided-onboarding-ui-and-proxy-recipes.md))
+— noting that remote cloud/registry conformance and hosted OIDC proxies remain
+for your own account and environment.
 
 **Go deeper:** [toward production in the README](https://github.com/nicolaguglielmi/lights-out/wiki/Home#toward-production),
 [your CI as a surface](https://github.com/nicolaguglielmi/lights-out/wiki/Use-it-on-your-own-codebase#your-ci-as-a-surface),
@@ -1186,7 +1191,16 @@ run here.
 The same gates run from one script, `lights-out`, and an image.
 
 The image is published: `ghcr.io/nicolaguglielmi/lights-out:0.2.0`.
-Install the wrapper of the same version:
+One install gives you both `lights-out` and `lights-out-gates`:
+
+```sh
+uv tool install lights-out-gates
+```
+
+PyPI `0.9.0` ships both `lights-out` and `lights-out-gates` together
+(to install an unreleased commit, use
+`git+https://github.com/nicolaguglielmi/lights-out`,
+or download the wrapper of the same version directly with `curl`):
 
 ```sh
 mkdir -p ~/.local/bin   # any directory on your PATH
@@ -1226,10 +1240,13 @@ GO: demo-package — init and gates 50s in workbench (budget 300s), a staged bre
 
 Read it in order:
 
-- **The wrapper never gets your engine's socket.** So it runs only
+- **Read-only/gates and state-only commands never get your engine's socket.** So `lights-out gates` runs only
   `TOOLCHAIN_IMAGE=workbench`. `workloads/minimal` commits
   `compose:backend-test`, and the line says so and names the fix. Judge
-  the `compose:` and image forms from a clone, with `./go gates`.
+  the `compose:` and image forms from a clone, with `./go gates`. The 12 opt-in
+  plane and workflow commands (`start`, `up`, `intake`, `answer`, `assign`,
+  `release`, `promote`, `console`, `evidence`, `down`, etc.) mount the socket
+  explicitly with a one-line notice on stderr ([ADR 0105](https://github.com/nicolaguglielmi/lights-out/blob/v0.9.0/docs/adr/0105-plane-and-workflow-from-wrapper.md)).
 - **`init` writes outside your repository**, to
   `~/.local/state/lights-out/<repo>/.lights-out` (`LIGHTS_OUT_OUT` moves
   it). Your repository is mounted read-only.
@@ -1252,7 +1269,7 @@ steps:
   - uses: actions/checkout@v7
     with:
       fetch-depth: 0
-  - uses: nicolaguglielmi/lights-out@v0.8.1
+  - uses: nicolaguglielmi/lights-out@v0.9.0
 ```
 
 **Proven on one outside repository.** With `@v0.3.0` published, the Action
@@ -1487,11 +1504,14 @@ incident other than the committed one exists, so no output is shown.
 ./go verify METRICS_URL=<endpoint> CANARY_VERSION=<v> STABLE_VERSION=<s>
 ```
 
-This runs the unchanged `verify/slo.promql` against any
-Prometheus-compatible endpoint. That means one that answers
-`/api/v1/query`, with the OTel HTTP semconv histogram joined to
-`target_info{service_version}`. On other metrics the answer is NO-GO with
-"no data". `METRICS_URL` is the base that `/api/v1/query` is appended to.
+This runs the active `slo.promql` (`verify/slo.promql` by default, or
+`adapters/$DELIVERY/slo.promql` / `SLO_PROMQL`) against any
+Prometheus-compatible endpoint (`/api/v1/query`). By default
+`verify/slo.promql` reads Envoy's `envoy_cluster_upstream_rq_*` series
+by `envoy_cluster_name`; set `DELIVERY=argo-rollouts` (or `SLO_PROMQL`)
+for the OTel HTTP semconv histogram joined to `target_info{service_version}`.
+On other metrics the answer is NO-GO with "no data". `METRICS_URL` is the
+base that `/api/v1/query` is appended to.
 An auth header goes in `.env` as `METRICS_AUTH_HEADER` and is never
 printed. Both versions must be set.
 
@@ -1500,10 +1520,18 @@ so the `slo:` lines and the `NO-GO: launchpad — 5%: error_rate …` verdict
 in the demo are this code's output on the plane's Prometheus. No GitHub
 Actions job runs `./go verify` against another endpoint, so none is shown.
 
+### Continuous ops loop: `./go watch`, `./go alert-webhook`, and `./go auto-incident`
+
+Three operational automation targets extend the offline ops path ([ADR 0109](https://github.com/nicolaguglielmi/lights-out/blob/v0.9.0/docs/adr/0109-continuous-orchestration-auto-incident-and-alert-webhook.md)):
+
+- `./go watch` (`core/runner.py`): drains `EVENT_BUS` continuously (`POLL_S=5`) or in one shot (`ONCE=1`), guarded by an exclusive lockfile and exiting cleanly on `SIGTERM`. Trigger-ready orchestrator recipes live at `surfaces/github-actions/tower-orchestrator.yml` and `surfaces/gitlab-ci/tower-orchestrator.yml`.
+- `./go alert-webhook` (`core/webhook.py`): normalizes Alertmanager/flat JSON alerts via `ALERT_FILE=<json>` or serves a fail-closed webhook endpoint on port 8097 requiring `ALERT_WEBHOOK_TOKEN` off loopback (`surfaces/alerts/README.md`).
+- `./go auto-incident` and `AUTO_INCIDENT_ON_ROLLBACK=on` (`core/ops_loop.py`, `core/releases.py`): generates deterministic rollback incident documents directly from `.crew/release.json` (with opt-in `AUTO_POSTMORTEM_ON_ROLLBACK=on` chaining into postmortem generation).
+
 ## Where next
 
 - [The guide](https://github.com/nicolaguglielmi/lights-out/wiki/Use-it-on-your-own-codebase): every key of `.lights-out/`, the plane
   half, `policy.env`, the hook recipes.
 - [The reference](https://github.com/nicolaguglielmi/lights-out/wiki/Reference): every command and every level.
 - [Architecture](https://github.com/nicolaguglielmi/lights-out/wiki/Architecture) and [the decisions](https://github.com/nicolaguglielmi/lights-out/wiki/Decisions).
-- [All the docs](https://github.com/nicolaguglielmi/lights-out/blob/v0.8.1/docs/README.md).
+- [All the docs](https://github.com/nicolaguglielmi/lights-out/blob/v0.9.0/docs/README.md).

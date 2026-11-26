@@ -1,4 +1,4 @@
-> Generated from [`docs/use-on-your-repo.md`](https://github.com/nicolaguglielmi/lights-out/blob/v0.8.1/docs/use-on-your-repo.md) at v0.8.1. Edit that file in the repository, not this page.
+> Generated from [`docs/use-on-your-repo.md`](https://github.com/nicolaguglielmi/lights-out/blob/v0.9.0/docs/use-on-your-repo.md) at v0.9.0. Edit that file in the repository, not this page.
 
 # Use lights-out on your own codebase
 
@@ -29,9 +29,9 @@ The plane half (section 2) adds the services, the canary and the rollback.
 | The light tier, `lights-out-gates --light` (ADR 0061) | Proven in `./go ci` (`ci/gates-light.sh`): on the eleven fixtures of `./go demo-gates` it agrees with the full gates where both run, and it answers on this repository in under 10 s. On PyPI as `lights-out-gates` since 2026-11-09, and `uvx lights-out-gates --light` from PyPI answered GO on this repository that day |
 | The Claude Code plugin and `lights-out-gates mcp` (ADR 0069) | **Verified** once on 2026-11-10, Claude Code 2.1.311 with the scripted model, the plugin from a local marketplace directory: `claude plugin validate --strict` passed, `/lights-out:gates` answered its line, the MCP server answered a tool call, the hook stopped a commit that weakened a test. Not listed anywhere yet; `/lights-out:spec` and the MCP server need the next release of the package (section 5) |
 | The Codex plugin and the Gemini CLI extension (ADR 0069, amendment 2026-11-11) | **Verified** once on 2026-11-11, Codex 0.166.0 and Gemini CLI 0.61.0-preview.0 with the scripted model, each from a local copy of this repository: the gates line reached the model, and the hook stopped a commit that weakened a test. Not listed anywhere yet; the trust steps a person takes were not run |
-| An adapter outside the repository, admitted by the hash of its tree and a conformance GO (ADR 0058) | Proven for a StateStore, by `ci/outside.sh` in `./go ci`. Not proven for `CODE_HOST`, `DELIVERY` or `EVENT_BUS`; `AGENT_HARNESS` is refused |
+| An adapter outside the repository, admitted by the hash of its tree and a conformance GO (ADR 0058, ADR 0104) | Proven for `STATE_STORE`, `DELIVERY` and `CODE_HOST` by `ci/outside.sh` in `./go ci`. Four cloud Delivery plugins (`plugins/cloud/`) are contract-tested locally against stateful stub CLIs (`ci/tests/test_cloud_plugins.py`), not yet run against live cloud accounts. Not proven: `EVENT_BUS`; `AGENT_HARNESS` is refused |
 | Jenkins as a surface: the line posted as `lights-out/jenkins` | Proven with Jenkinsfile Runner by `./go demo-jenkins`. Not proven on a real Jenkins controller |
-| A codebase that was not written for lights-out | **Tried once**, M24 on tenacity: ten small, low-risk tickets, one run per provider, merged 10 of 10 on Anthropic (`claude-code`) and 7 of 10 on Gemini (`gemini-cli`, three stopped at `TOKEN_BUDGET`). No review and no human gate ran; nothing was released ([the scoreboard](https://github.com/nicolaguglielmi/lights-out/blob/v0.8.1/docs/scoreboard/m24-tenacity.json)) |
+| A codebase that was not written for lights-out | **Tried once**, M24 on tenacity: ten small, low-risk tickets, one run per provider, merged 10 of 10 on Anthropic (`claude-code`) and 7 of 10 on Gemini (`gemini-cli`, three stopped at `TOKEN_BUDGET`). No review and no human gate ran; nothing was released ([the scoreboard](https://github.com/nicolaguglielmi/lights-out/blob/v0.9.0/docs/scoreboard/m24-tenacity.json)) |
 
 Known limits today, before you start:
 
@@ -62,11 +62,19 @@ Known limits today, before you start:
   `deps` judges every lockfile whole, so an advisory already in a fresh
   repository's lockfile is a NO-GO on its first `./go gates` (ADR 0015's
   time bomb, now on your first run).
-- **Init drafts the gates half only.** The plane half (`compose.yaml`, the
-  flag file, the smoke and load scripts, the fixtures) cannot be inferred
-  from a lockfile. You write it.
-- **Two stacks.** Init infers python and javascript from their files. For
-  any other repository it names what it looked for and stops.
+- **Init drafts the plane half when a container build file exists.** If your
+  repository has a root `Containerfile` or `Dockerfile`, `init` infers the
+  service port (`WORKLOAD_PORT`, `EXPOSE`) and health probe, and drafts
+  `compose.yaml`, `flags/flags.json`, `smoke.sh` and `load.sh` without
+  clobbering existing plane files ([ADR 0100](https://github.com/nicolaguglielmi/lights-out/blob/v0.9.0/docs/adr/0100-init-drafts-the-plane-half.md)).
+  Otherwise it drafts the gates half only; review and customize `smoke.sh`,
+  `load.sh` and any database migrations or app flags before production rollout.
+- **Four stacks supported.** Init infers Python (`uv.lock` with `pytest` or
+  stdlib `unittest`, `poetry.lock`, or pinned `requirements.txt`), JavaScript
+  (`package-lock.json`), TypeScript (`tsconfig.json`), and Go (`go.mod` +
+  `go.sum`) ([ADR 0102](https://github.com/nicolaguglielmi/lights-out/blob/v0.9.0/docs/adr/0102-more-stacks-go-typescript-python-fallbacks.md)),
+  plus 12 synthetic shapes verified by `./go corpus` ([ADR 0106](https://github.com/nicolaguglielmi/lights-out/blob/v0.9.0/docs/adr/0106-unknown-repository-corpus.md)).
+  For any other layout it names what it looked for and stops.
 - **A `compose:` workload's worker stays on the workbench.** The dev-worker
   runs in an image of your own only when `TOOLCHAIN_IMAGE` names an image
   (ADR 0042 §8).
@@ -169,10 +177,10 @@ first.
 
 | File | What it is |
 |---|---|
-| `workload.env` | The twelve keys, below, each under a provenance line |
+| `workload.env` | The twelve required keys below (plus optional `WORKLOAD_HEALTH_PROBE` and `WORKLOAD_PORT`), each under a provenance line |
 | `worker.md` | The dev-worker's brief: `## Scope` (the paths it may change) and `## Tests` (the exact command, and where to run it) |
 | `policy.env` | Your thresholds. A draft overrides none: every threshold is the platform default (section 3) |
-| `runners/` | The stack's runners, copied from `stacks/<stack>/runners/`: cosmic-ray and bandit for python, StrykerJS and eslint with eslint-plugin-security for javascript. Each set is pinned by its own lockfile |
+| `runners/` | The stack's runners, copied from `stacks/<stack>/runners/`: cosmic-ray and bandit for python, StrykerJS and eslint-plugin-security for javascript/typescript, and stdlib AST SAST/mutation for go. Each JS/Python set is pinned by its own lockfile |
 
 Init also lists, on stderr, every secret gitleaks finds in your history,
 each with its fingerprint. The secrets gate judges the whole history: a key
@@ -181,22 +189,22 @@ judge a false positive is excused by its fingerprint in
 `.lights-out/.gitleaksignore` (gitleaks' own format), which init never
 writes. The gate reads that file from the base of the range, never from
 the change it judges, so a change cannot excuse its own finding, and it
-still prints each excused finding on stderr ([ADR 0049](https://github.com/nicolaguglielmi/lights-out/blob/v0.8.1/docs/adr/0049-lights-out-judges-itself.md)).
+still prints each excused finding on stderr ([ADR 0049](https://github.com/nicolaguglielmi/lights-out/blob/v0.9.0/docs/adr/0049-lights-out-judges-itself.md)).
 
 The plane half is in section 2.
 
 ### The twelve keys
 
-`ci/workloads.sh` checks these twelve keys. The first seven are ADR 0030's
+`ci/workloads.sh` checks these twelve keys (plus optional `WORKLOAD_HEALTH_PROBE`). The first seven are ADR 0030's
 contract, `WORKLOAD_TEST_PATHS` is ADR 0053's, and the last four are ADR
 0042's runner contract.
 
 | Key | What it says |
 |---|---|
-| `CANARY_VERSION` | The version string your flag file targets as the failing release. Plane half: empty in a draft |
+| `CANARY_VERSION` | The version string your flag file targets as the failing release (or your canary label). Plane half: empty in a draft |
 | `MUTATION_BASELINE` | Your suite's measured mutation score (section 1, provenance). `./go init` measures it |
-| `WORKLOAD_KILL_SWITCH` | The flag that turns the risky feature off. Plane half: empty in a draft |
-| `WORKLOAD_SAMPLE_PATH` | One read-only, instrumented `GET` route. Plane half: empty in a draft |
+| `WORKLOAD_KILL_SWITCH` | Optional kill-switch flag name (`release-freeze` alone is required when empty, rollback returns traffic to stable). Plane half: empty in a draft |
+| `WORKLOAD_SAMPLE_PATH` | One read-only `GET` route `verify/metric-shape.sh` probes to verify app reachability and warm proxy metrics. Plane half: empty in a draft |
 | `WORKLOAD_LOCKFILES` | Lockfiles for the dependency gate, `:`-separated |
 | `WORKLOAD_MUTATION_SCOPE` | The source directory the mutation gate reads |
 | `WORKLOAD_TEST_ROOT` | The prefix stripped to address lines in the compose test image (may be empty). On the workbench and image forms, the directory the three commands run from |
@@ -206,14 +214,16 @@ contract, `WORKLOAD_TEST_PATHS` is ADR 0053's, and the last four are ADR
 | `SAST_CMD` | The static analysis command, one `sh -c` line. It prints one line, `{"findings": N, "items": [{"rule", "file", "line"}]}`, with `file` relative to the directory the command runs from. The gate judges the diff: a finding HEAD has and the base does not is a NO-GO, an inherited one is listed on stderr (ADR 0072 §1). A runner that prints no `items`, such as a copy made before ADR 0072, keeps the whole-tree verdict until `./go init` refreshes it. A non-zero exit with no findings parsed is a NO-GO too |
 | `MUTATION_CMD` | The mutation command, one `sh -c` line. It reads `MUTATION_LINES` (`all` for the whole scope, as init uses it) and prints one line, `{"total","killed","survived","score"}`. The gate compares the score with `MUTATION_BASELINE` and `MUTATION_MARGIN`. The python runner splits the mutants into `MUTATION_SHARDS` parallel shards, one per processor by default, with the same score as a single run; each mutant runs only the `unittest.TestCase` tests that executed its statement in the clean run (`MUTATION_SELECT=off` runs the whole suite for every mutant). The python runner's quoted test command is run by cosmic-ray without a shell, so it cannot start with `VAR=value`: put the variable before the runner (`VAR=value sh .lights-out/runners/mutation.sh …`). A test command cosmic-ray cannot start is a failed run, not a score |
 
-A key that is empty or names a missing path makes its gate answer NO-GO and
+Optional keys: `WORKLOAD_HEALTH_PROBE` (`http:/<path>`, `tcp`, or `tcp:<port>`; empty or unset defaults to `http:/healthz`) and `WORKLOAD_PORT` (empty or `1`–`65535`; defaults to `8000` inside Compose), preserved or drafted by `./go init` from your root `Containerfile` or `Dockerfile` (ADR 0098, ADR 0100).
+
+A key that is empty (other than optional `WORKLOAD_KILL_SWITCH` or `WORKLOAD_TEST_ROOT`) or names a missing path makes its gate answer NO-GO and
 name the key. A typo never turns into a silent GO.
 
 A ticket that removes tests on purpose (a dead feature, a refactor that
 merges two suites) says so in a `## Removes tests` section, list items of
 globs in the `## Perimeter` form. `test-weakening` excuses the files it
 matches and prints each one on stderr; without the section, nothing is
-excused ([ADR 0053](https://github.com/nicolaguglielmi/lights-out/blob/v0.8.1/docs/adr/0053-tests-that-prove-and-tickets-that-wait.md)).
+excused ([ADR 0053](https://github.com/nicolaguglielmi/lights-out/blob/v0.9.0/docs/adr/0053-tests-that-prove-and-tickets-that-wait.md)).
 
 The three `*_CMD` keys run from the repository's root. On the workbench and
 image forms they run from `WORKLOAD_TEST_ROOT`; `compose:` runs them where the
@@ -243,31 +253,10 @@ NO-GO that names the socket. It never falls back to the workbench.
 
 ### What init infers, and from what
 
-- **The stack.** A `pyproject.toml` with a `uv.lock` makes a python
-  repository. A `package.json` with a `package-lock.json` makes a javascript
-  one. Python wins when both are there. A `pyproject.toml` without
-  `uv.lock`, or a `package.json` without `package-lock.json`, is a NO-GO
-  that names the missing file, because the deps gate scans a lockfile. A root
-  with neither is a NO-GO that names both.
-- **`WORKLOAD_LOCKFILES`.** `uv.lock` or `package-lock.json`, at the root.
-- **`WORKLOAD_MUTATION_SCOPE`.** Python: the package named by
-  `[tool.hatch.build.targets.wheel].packages`, else the directory named by
-  `[project].name` at the root or under `src/`, else the first package at the
-  root. Javascript: `src/`, else `lib/`.
-- **`WORKLOAD_TEST_ROOT`.** Empty, because the sources sit at the root.
-- **`TEST_CMD`.** Python: `uv run --locked pytest tests -q -p no:cacheprovider`,
-  with `test/` in place of `tests` when that is the directory, and pytest's
-  own discovery when neither exists. The lock is honoured in every case.
-  Javascript: `npm ci && npm test` when `package.json` has a `test` script,
-  else `npm ci && node --test`.
-- **`TOOLCHAIN_IMAGE`.** The runtime the repository declares: `requires-python`
-  in `pyproject.toml`, `engines.node` in `package.json`. If the declared range
-  admits the workbench's Python 3.13 or Node 24, the draft says `workbench`.
-  If it does not, the draft names an image: astral's uv image for the first
-  admitted Python (`ghcr.io/astral-sh/uv:python<X.Y>-trixie-slim`), or the
-  official node image for the first admitted major, 24, 22, 20 or 18
-  (`docker.io/library/node:<major>`). Those are tags. The comment asks you to
-  pin them by digest before you commit.
+- **The stack & monorepo root.** Set `INIT_SERVICE=<subdir>` to target a sub-service inside a monorepo (ambiguous multi-service roots refuse cleanly until `INIT_SERVICE=` is set; [ADR 0110](https://github.com/nicolaguglielmi/lights-out/blob/v0.9.0/docs/adr/0110-stateful-monorepo-rust-java-and-js-managers.md)). Under the selected root, `init` infers Python (`uv.lock`, `poetry.lock`, or pinned `requirements.txt`), JavaScript (`package.json` with `package-lock.json`, `pnpm-lock.yaml`, `yarn.lock`, or `bun.lock`), TypeScript (`tsconfig.json`), Go (`go.mod` + `go.sum`), Rust (`Cargo.toml` + `Cargo.lock`), or Java (Maven/Gradle with lockfiles/wrappers; `workloads/minimal-rust/`, `workloads/minimal-java/`). Missing lockfiles or binary `bun.lockb` fail closed naming the exact fix.
+- **`WORKLOAD_LOCKFILES`.** Lockfiles discovered at the root or under `INIT_SERVICE`.
+- **`WORKLOAD_MUTATION_SCOPE`, `WORKLOAD_TEST_ROOT`, `TEST_CMD`, `TOOLCHAIN_IMAGE`.** Derived from the stack and monorepo sub-service path (`TEST_CMD` supports `pnpm`, `yarn`, `bun`, `cargo test`, `mvn test`, `gradle test`, Go, pytest, unittest, npm, node). Where a runtime range exceeds the workbench's default toolchains, `init` names an image tag to pin by digest before committing.
+- **Plane hints (`core/init_plane.py`).** When `Containerfile` or `Dockerfile` exists (under `INIT_SERVICE` or root), `init` also detects `postgres`, `redis`, and `mysql` hints from non-comment lines in `.env.example` / compose files and emits commented `crew-*`, `x-crew-worker`, and `migrate` snippets in `compose.yaml`, `SMOKE_AUTH_HEADER` support in `smoke.sh` and `load.sh`, and commented `crew-egress.txt.example`.
 - **`SAST_CMD` and `MUTATION_CMD`.** The stack's runners over the scope, read
   from `.lights-out/runners/`. Their comments say `default:`. The SAST runner
   prints the findings' rule, file and line, so the gate can judge the diff. A
@@ -310,11 +299,22 @@ copied out. `./go detach` drops it.
 
 ### Without cloning lights-out: the wrapper
 
-The gates half also runs from the `lights-out` wrapper, with no clone of
-lights-out. The host needs podman or docker, and git.
+Every command in lights-out now runs through the `lights-out` wrapper, with
+no clone of lights-out ([ADR 0105](https://github.com/nicolaguglielmi/lights-out/blob/v0.9.0/docs/adr/0105-plane-and-workflow-from-wrapper.md)).
+The host needs podman or docker, and git.
 
-The image is `ghcr.io/nicolaguglielmi/lights-out:0.2.0`, public, for amd64
-and arm64. Install the wrapper of the same version:
+One install puts both the `lights-out` wrapper and the light tier
+(`lights-out-gates`) on your `PATH`:
+
+```sh
+uv tool install lights-out-gates
+```
+
+From PyPI `0.9.0` onward, `lights-out-gates` ships both `lights-out` and
+`lights-out-gates` together ([ADR 0099](https://github.com/nicolaguglielmi/lights-out/blob/v0.9.0/docs/adr/0099-one-install-via-lights-out-gates.md));
+to install an unreleased commit, use
+`git+https://github.com/nicolaguglielmi/lights-out`, or use `curl` below.
+Without Python, download the wrapper of the same version directly:
 
 ```sh
 mkdir -p ~/.local/bin   # any directory on your PATH
@@ -322,10 +322,9 @@ curl -fsSL -o ~/.local/bin/lights-out https://raw.githubusercontent.com/nicolagu
 chmod +x ~/.local/bin/lights-out
 ```
 
-Tags are mutable and the image is unsigned. To pin it, set
-`LIGHTS_OUT_IMAGE=ghcr.io/nicolaguglielmi/lights-out@sha256:d647d0555ce8dbfb622da35f068a8883af8fcd0366d07beb0a7eb53e22aa3631`.
 From a clone of lights-out, `./go package` builds
-`localhost/lights-out:dev` instead, for `LIGHTS_OUT_IMAGE`.
+`localhost/lights-out:dev` and `./go package-gates` builds
+`localhost/lights-out-gates:dev` for `LIGHTS_OUT_IMAGE`.
 
 Then, in your repository:
 
@@ -335,6 +334,7 @@ lights-out init
 cp -R ~/.local/state/lights-out/your-repo/.lights-out/. .lights-out/
 git add .lights-out && git commit -m "add lights-out contract"
 lights-out gates
+lights-out start     # or lights-out next to follow the guided end-to-end flow
 ```
 
 - `init` writes the draft to `~/.local/state/lights-out/<repo name>/.lights-out`
@@ -345,15 +345,21 @@ lights-out gates
   judges what is staged as one commit. A name relative to HEAD
   (`HEAD=HEAD~1`) is the commit it names here; in 0.3.0 `test-proof` read
   it from the base's worktree and answered NO-GO, fixed in 0.3.1.
-- `triage ALERT=<file>` and `postmortem INCIDENT=<file>` also work. At L0
-  they replay only lights-out's own recordings, so on your alerts and
-  incidents use `PROFILE=l1` and the key in your environment.
-- Keys are read from the environment by name, never from `.env`. Your
-  repository is mounted read-only. The engine socket is never given to the
-  image.
-- Only `TOOLCHAIN_IMAGE=workbench` works through the wrapper. A `compose:` or
-  image form gets a NO-GO that names the socket. Judge it from a clone with
-  `./go gates`.
+- `triage ALERT=<file>` and `postmortem INCIDENT=<file>`, along with the
+  state-only commands (`next`, `dora`, `spend`, `cloud-setup`), run in the
+  full image without any engine socket. At L0 `triage` and `postmortem`
+  replay only lights-out's own recordings, so on your alerts and incidents
+  use `PROFILE=l1` and the key in your environment.
+- Keys are read from the environment by name, never from `.env` or `--env-file`.
+  Your repository is mounted read-only. Read-only/gates and state-only
+  commands never receive the engine socket.
+- Only `TOOLCHAIN_IMAGE=workbench` works through socket-free `lights-out gates`.
+  A `compose:` or image form gets a NO-GO naming the socket and `lights-out gates --engine` / `./go gates` ([ADR 0108](https://github.com/nicolaguglielmi/lights-out/blob/v0.9.0/docs/adr/0108-start-plan-wiring-wrapper-engine-gates-and-promote-clarity.md)): pass `--engine` (or `LIGHTS_OUT_ENGINE_GATES=1`) on `gates`, `test-proof`, or `test-integrity` to mount the engine socket explicitly without breaking socket-free defaults.
+- Opt-in plane and E2E workflow commands (`start`, `intake`, `answer`,
+  `intake-confirm`, `assign`, `up`, `down`, `smoke`, `release`, `promote`,
+  `console`, `evidence`) explicitly mount the engine socket with a 1-line
+  notice on stderr and mirror `$out/platform` and `$out/crew` so Compose
+  runs from any attached repository ([ADR 0105](https://github.com/nicolaguglielmi/lights-out/blob/v0.9.0/docs/adr/0105-plane-and-workflow-from-wrapper.md)).
 - A range is judged by the contract at its base (`workload.env`,
   `policy.env`, `runners/`), so a change cannot loosen what judges it.
   With no contract at the base, the head's own judges, and the wrapper says
@@ -363,15 +369,18 @@ lights-out gates
   0.3.1); the Action uses it to draft from the base. Every `init` also
   writes `init/summary.md` next to the draft: its line, the three small
   files and the runners by size, with no path of your machine in it.
-- The plane (`./go demo`, canary, rollback) stays the clone path.
 
 ## 2. The plane half
 
 The plane half is what `./go up`, smoke, verify, release and `demo-gates`
-need. Nothing in it is drafted. A lockfile cannot tell lights-out how your
-services start, where health is, or which flag turns a feature off, and a
-guessed file would be a hidden mock. `./go up` refuses a contract without
-`compose.yaml` and names it. `compose:` in `TOOLCHAIN_IMAGE` needs it too.
+need. When a root `Containerfile` or `Dockerfile` exists, `./go init`
+drafts `compose.yaml`, `flags/flags.json`, `smoke.sh` and `load.sh` from
+your container build file and `EXPOSE` / `HEALTHCHECK` metadata without
+clobbering existing files ([ADR 0100](https://github.com/nicolaguglielmi/lights-out/blob/v0.9.0/docs/adr/0100-init-drafts-the-plane-half.md)).
+Inspect and tailor those generated scripts, flags and any database
+services before rollout; without a root container file, no plane files
+are guessed and `./go up` refuses a contract without `compose.yaml`.
+`compose:` in `TOOLCHAIN_IMAGE` needs it too.
 
 | File | What it is |
 |---|---|
@@ -420,10 +429,13 @@ instruction. Do not list `registry.npmjs.org`, or any host that accepts
 uploads, without reading why: `npm publish` with an injected token sends
 anything out through it.
 
-The rest of the port is ADR 0030 §3: three compose services (`backend`,
+The rest of the port is ADR 0030 §3 as amended by [ADR 0098](https://github.com/nicolaguglielmi/lights-out/blob/v0.9.0/docs/adr/0098-verify-from-the-proxy.md): three compose services (`backend`,
 `backend-canary` with profile `canary` and image `${CANARY_IMAGE}`, and
-`backend-test` with profile `test`), and `GET /healthz` and `GET /metrics`
-on `:8000`. ADR 0042 amends the runners part of §3. `SAST_CMD` and
+`backend-test` with profile `test`), and answering `WORKLOAD_HEALTH_PROBE`
+(default `GET /healthz`, 2xx–3xx, or `tcp` / `tcp:<port>`) on `:8000` (inside Compose).
+On the L0 Envoy path, neither `/metrics` nor a JSON `/healthz` version is
+required (`workloads/plain/` and `./go demo-seam-plain` prove this without
+OTel or OpenFeature; Kubernetes adapters still read `/metrics` and `/healthz`). ADR 0042 amends the runners part of §3. `SAST_CMD` and
 `MUTATION_CMD` name whatever runners you have. `workloads/minimal/` keeps its
 two in `tests/sast/run.sh` and `tests/mutation/run.sh`, in its test image.
 
@@ -765,7 +777,7 @@ steps:
   - uses: actions/checkout@v7
     with:
       fetch-depth: 0
-  - uses: nicolaguglielmi/lights-out@v0.8.1
+  - uses: nicolaguglielmi/lights-out@v0.9.0
 ```
 
 - **The check run's summary** has one line per gate, the gates that did not
@@ -782,12 +794,12 @@ steps:
   that the tests a change adds or changes fail on its base.
   `test-integrity` runs test-weakening, then mutation on the changed lines.
 - **Two standalone Actions** run one of those each:
-  `nicolaguglielmi/lights-out/actions/test-proof@v0.8.1` and
-  `nicolaguglielmi/lights-out/actions/test-integrity@v0.8.1`. Their sources
+  `nicolaguglielmi/lights-out/actions/test-proof@v0.9.0` and
+  `nicolaguglielmi/lights-out/actions/test-integrity@v0.9.0`. Their sources
   are `actions/test-proof/` and `actions/test-integrity/`. Each also has a
   repository of its own for its Marketplace page, with a copy at the same
-  version: `nicolaguglielmi/test-proof@v0.8.1` and
-  `nicolaguglielmi/test-integrity@v0.8.1`.
+  version: `nicolaguglielmi/test-proof@v0.9.0` and
+  `nicolaguglielmi/test-integrity@v0.9.0`.
 - Linux runners only. The Action needs docker.
 - A fork PR's token cannot write checks. The post is skipped with a warning,
   and the job status still carries the verdict.
@@ -983,8 +995,10 @@ the gates, and exit 2 on a NO-GO. Exit 2 is the deny all three CLIs read
 - **The full gates, from the image**: `lights-out gates STAGED=1` with the
   wrapper (section 1), timeout 300 s. Without an engine, the hook exits 2.
 
-Install the light tier once. It is a Python package, standard library only,
-Python 3.11 or later:
+Install the package once (`uv tool install lights-out-gates`). It is a
+standard-library Python package (Python 3.11 or later) that installs both
+the `lights-out-gates` light CLI and the `lights-out` container wrapper
+([ADR 0099](https://github.com/nicolaguglielmi/lights-out/blob/v0.9.0/docs/adr/0099-one-install-via-lights-out-gates.md)):
 
 ```bash
 uv tool install lights-out-gates
@@ -992,10 +1006,12 @@ uv tool install lights-out-gates
 
 `pipx install lights-out-gates` works too, and `uvx lights-out-gates --light
 STAGED=1` in the hook needs no install at all. PyPI refused the name
-`lights-out`, too close to an existing project, so the package and its
-command are `lights-out-gates`, the name of the gates image (ADR 0061,
-amendment 2026-11-09); the image wrapper keeps `lights-out`. To run the
-light tier of an unreleased commit, install it from the repository:
+`lights-out`, too close to an existing project (`lightsout`), so both
+commands ship inside the `lights-out-gates` package (ADR 0061, amendment
+2026-11-09; ADR 0099). Starting with `0.9.0`, PyPI `lights-out-gates`
+ships both `lights-out` and `lights-out-gates` together (prior `0.8.x` PyPI
+releases shipped `lights-out-gates` alone); to run an unreleased commit,
+install from the repository (or use the `curl` fallback under [the wrapper](#without-cloning-lights-out-the-wrapper)):
 
 ```bash
 uv tool install git+https://github.com/nicolaguglielmi/lights-out
@@ -1121,7 +1137,7 @@ repository with a `.lights-out/` contract. There are two recipes:
 - `pre-push` runs the full gates from the image, with the wrapper, on what
   the push sends. It takes minutes and needs podman or docker.
 
-Install the light tier and the wrapper as above.
+Install both commands once with `uv tool install lights-out-gates` (or `curl` for `lights-out` alone, as above).
 
 ```sh
 #!/bin/sh
@@ -1221,19 +1237,39 @@ checkout. Change one byte and it is refused again. Without a proof, every
 STATE_STORE=outside/json-files is refused: sha256 267adb317a89 has no statestore-conformance GO on record for its suite as it is; run ./go statestore-conformance STATE_STORE=outside/json-files
 ```
 
-The suites are `codehost-`, `delivery-`, `statestore-` and
-`eventbus-conformance`, one per wired port (`CODE_HOST`, `DELIVERY`,
-`STATE_STORE`, `EVENT_BUS`). `./go` mounts `ADAPTERS_PATH` read-only, and
-your verbs run with the lights-out checkout as their working directory. A
-code host names the secret for the suite's case 10 as `CODEHOST_SECRET` in
-its `env.sh`. A symlink anywhere in the tree is refused.
+The suites are `codehost-`, `delivery-`, `statestore-`, `eventbus-`,
+`registry-`, and `flags-conformance`, one per wired port (`CODE_HOST`,
+`DELIVERY`, `STATE_STORE`, `EVENT_BUS`, `REGISTRY`, `FLAGS`). `./go` mounts
+`ADAPTERS_PATH` read-only, and your verbs run with the lights-out checkout as
+their working directory. A code host names the secret for the suite's case 10
+as `CODEHOST_SECRET` in its `env.sh`. A symlink anywhere in the tree is
+refused.
 
-What is proven: a test StateStore, `fixtures/outside-adapters/json-files/`,
-by `ci/outside.sh` in `./go ci`. Not proven: an outside `CODE_HOST`,
-`DELIVERY` or `EVENT_BUS`. An outside `AGENT_HARNESS` is refused, and so is
-`outside/` on a port with no suite (`TRACKER`, `ORCHESTRATOR`, `METRICS`,
-`FLAGS`, `REGISTRY`). The register guards against mistakes and drift, not
-against whoever owns the checkout.
+What is proven: a test StateStore (`fixtures/outside-adapters/json-files/`),
+Delivery (`fixtures/outside-adapters/file-delivery/`), CodeHost
+(`fixtures/outside-adapters/file-codehost/`), Registry
+(`fixtures/outside-adapters/file-registry/`), and Flags
+(`fixtures/outside-adapters/file-flags/`) by `ci/outside.sh` in `./go ci`
+([ADR 0104](https://github.com/nicolaguglielmi/lights-out/blob/v0.9.0/docs/adr/0104-cloud-delivery-plugins-and-outside-conformance.md), [ADR 0107](https://github.com/nicolaguglielmi/lights-out/blob/v0.9.0/docs/adr/0107-cloud-registry-flags-and-proxy-slos.md)).
+For cloud E2E pipelines, four installable cloud Delivery plugins
+(`plugins/cloud/`: `gcp-cloud-deploy`, `aws-ecs-codedeploy`,
+`azure-container-apps`, `hetzner-k3s`, staged with `./go cloud-setup CLOUD=<provider> --slo-mode proxy`)
+pair with generic remote OCI distribution (`adapters/oci-registry/`,
+`./go registry-conformance REGISTRY=oci-registry`), daemonless or HTTP OFREP flags
+(`adapters/flags-file/`, `adapters/flags-http/`, `./go flags-conformance`), and
+ingress proxy SLO templates (`plugins/cloud/*/slo-ingress.promql`). Each is
+contract-tested locally against stateful stub CLIs and mock HTTP servers
+(`ci/tests/test_cloud_plugins.py`, `ci/tests/test_oci_registry_and_flags.py`);
+live cloud and remote-registry runs require your own cloud account and OIDC
+credentials. Not proven: an outside `EVENT_BUS`. An outside `AGENT_HARNESS` is
+refused, and so is `outside/` on a port with no suite (`TRACKER`,
+`ORCHESTRATOR`, `METRICS`). Continuous tower orchestrator recipes live in
+`surfaces/github-actions/tower-orchestrator.yml`,
+`surfaces/gitlab-ci/tower-orchestrator.yml`, and `surfaces/alerts/README.md`
+([ADR 0109](https://github.com/nicolaguglielmi/lights-out/blob/v0.9.0/docs/adr/0109-continuous-orchestration-auto-incident-and-alert-webhook.md));
+OIDC reverse-proxy configs for `CONSOLE_AUTH=proxy` live in
+[`deploy/proxy/README.md`](https://github.com/nicolaguglielmi/lights-out/blob/v0.9.0/deploy/proxy/README.md) ([ADR 0111](https://github.com/nicolaguglielmi/lights-out/blob/v0.9.0/docs/adr/0111-hive-guided-onboarding-ui-and-proxy-recipes.md)). The register
+guards against mistakes and drift, not against whoever owns the checkout.
 
 ## Your CI as a surface
 
@@ -1247,9 +1283,9 @@ GO line only, and cuts the description to 140 characters.
 
 | CI | Recipe | Context | Proven by |
 |---|---|---|---|
-| Jenkins | [`surfaces/jenkins/Jenkinsfile`](https://github.com/nicolaguglielmi/lights-out/blob/v0.8.1/surfaces/jenkins/Jenkinsfile) | `lights-out/jenkins` | `./go demo-jenkins`: Jenkinsfile Runner on a local Gitea PR |
-| GitLab CI | [`surfaces/gitlab-ci/.gitlab-ci.yml`](https://github.com/nicolaguglielmi/lights-out/blob/v0.8.1/surfaces/gitlab-ci/.gitlab-ci.yml) | `lights-out/gitlab-ci` | `./go demo-gitlab-ci`: a real gitlab-runner on a local GitLab merge request |
-| CircleCI | [`surfaces/circleci/config.yml`](https://github.com/nicolaguglielmi/lights-out/blob/v0.8.1/surfaces/circleci/config.yml) | `lights-out/circleci` | `./go demo-circleci`: `circleci config validate`, and the recipe's step on a local Gitea PR; not a CircleCI run |
+| Jenkins | [`surfaces/jenkins/Jenkinsfile`](https://github.com/nicolaguglielmi/lights-out/blob/v0.9.0/surfaces/jenkins/Jenkinsfile) | `lights-out/jenkins` | `./go demo-jenkins`: Jenkinsfile Runner on a local Gitea PR |
+| GitLab CI | [`surfaces/gitlab-ci/.gitlab-ci.yml`](https://github.com/nicolaguglielmi/lights-out/blob/v0.9.0/surfaces/gitlab-ci/.gitlab-ci.yml) | `lights-out/gitlab-ci` | `./go demo-gitlab-ci`: a real gitlab-runner on a local GitLab merge request |
+| CircleCI | [`surfaces/circleci/config.yml`](https://github.com/nicolaguglielmi/lights-out/blob/v0.9.0/surfaces/circleci/config.yml) | `lights-out/circleci` | `./go demo-circleci`: `circleci config validate`, and the recipe's step on a local Gitea PR; not a CircleCI run |
 
 Every demo runs this checkout's wrapper and, with
 `LIGHTS_OUT_IMAGE=localhost/lights-out-gates:dev` after `./go package-gates`,

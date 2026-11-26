@@ -1,8 +1,96 @@
 # Releases
 
-> Generated from [`lights-out`](https://github.com/nicolaguglielmi/lights-out/blob/v0.8.1/lights-out) at v0.8.1. Edit that file in the repository, not this page.
+> Generated from [`lights-out`](https://github.com/nicolaguglielmi/lights-out/blob/v0.9.0/lights-out) at v0.9.0. Edit that file in the repository, not this page.
 
-The current release is **0.8.1**: [its release on GitHub](https://github.com/nicolaguglielmi/lights-out/releases/tag/v0.8.1), with the images' digests and how to verify their signatures. [Every release](https://github.com/nicolaguglielmi/lights-out/releases).
+The current release is **0.9.0**: [its release on GitHub](https://github.com/nicolaguglielmi/lights-out/releases/tag/v0.9.0), with the images' digests and how to verify their signatures. [Every release](https://github.com/nicolaguglielmi/lights-out/releases).
+
+## v0.9.0
+
+**lights-out 0.9.0** adds `M65`–`M97`: verification from the proxy, one install, init drafting the plane half, more stacks, the unified CLI, the ADR lifecycle, signed provenance, epics and spec split, the self-healing loop, the modular console with OIDC roles, managed GCP adapters, the jury across providers, a conformance suite for every port, the reviewer's catch rate and a read-only portfolio. The `.lights-out/` contract is frozen at schema `v1.0` (ADR 0138). What has not been run live is listed at the end.
+
+### Install
+
+One install, no clone needed to gate a repository:
+
+```sh
+uv tool install lights-out-gates==0.9.0
+```
+
+Quick start on an existing repository:
+
+```sh
+lights-out start
+lights-out init --apply
+lights-out verify
+```
+
+### `M65`–`M90`
+
+- **One install via `lights-out-gates`** ([ADR 0099](https://github.com/nicolaguglielmi/lights-out/blob/v0.9.0/docs/adr/0099-one-install-via-lights-out-gates.md)). `uv tool install lights-out-gates` now ships both the POSIX `lights-out` container wrapper (with `--version`) and the containerless stdlib `lights-out-gates` (`--light`) CLI in one distribution, verified inside the built wheel and on `stranger`.
+- **Unified power-user CLI, zero-copy `init --apply`, and terminal cockpit (`M72`–`M74`)** ([ADR 0112](https://github.com/nicolaguglielmi/lights-out/blob/v0.9.0/docs/adr/0112-unified-cli-grammar-json-and-completions.md), [ADR 0113](https://github.com/nicolaguglielmi/lights-out/blob/v0.9.0/docs/adr/0113-zero-copy-init-apply-and-incremental-baseline.md), [ADR 0114](https://github.com/nicolaguglielmi/lights-out/blob/v0.9.0/docs/adr/0114-interactive-terminal-cockpit-tui.md)).
+  - `lights-out <domain> <verb>` (`repo`, `ticket`, `release`, `ops`, `config`, `completion`) brings wrapper parity with `./go`, POSIX flags, `--json`/`--jsonl` envelopes, exit codes `0`–`4`, and `bash`/`zsh`/`fish` completions while preserving flat commands and the one-line gate contract.
+  - `./go init --apply` drafts and optionally commits `.lights-out/` zero-copy into attached repositories (`--branch`, `--commit`, `--force`), paired with `--baseline-mode incremental` for large legacy codebases.
+  - `./go top` (`lights-out top`) adds a zero-dependency `curses` TUI with five live views, `ETag` polling, and `--once`/`--json` non-TTY modes.
+- **Full governance and traceability (`M75`–`M77`)** ([ADR 0115](https://github.com/nicolaguglielmi/lights-out/blob/v0.9.0/docs/adr/0115-autonomous-adr-lifecycle-and-policy.md), [ADR 0116](https://github.com/nicolaguglielmi/lights-out/blob/v0.9.0/docs/adr/0116-tracker-conformance-and-external-adapters.md), [ADR 0117](https://github.com/nicolaguglielmi/lights-out/blob/v0.9.0/docs/adr/0117-signed-agent-provenance-attestations.md)).
+  - Autonomous ADR lifecycle checks (`./go adr-check`, `RISK_REQUIRE_ADR=off` opt-in policy) and role guidance for structural diffs.
+  - Six-case `Tracker` port conformance (`./go tracker-conformance`), bidirectional `sync.sh`, and `github-issues` / `linear` adapters alongside `outside/<name>` tracker admission.
+  - `cosign`-signed in-toto `Statement/v1` provenance attestations (`./go provenance`) binding commit/image digests, ticket specs, ADR SHA-256 digests, spend, gate verdicts, and `go-for-launch`, linked additively in release evidence packs.
+- **Greenfield genesis, Epic DAGs, autonomous spec-split, and parallel fleet (`M78`–`M80`)** ([ADR 0118](https://github.com/nicolaguglielmi/lights-out/blob/v0.9.0/docs/adr/0118-greenfield-app-builder-genesis.md), [ADR 0119](https://github.com/nicolaguglielmi/lights-out/blob/v0.9.0/docs/adr/0119-epics-dag-and-multi-service-monorepos.md), [ADR 0120](https://github.com/nicolaguglielmi/lights-out/blob/v0.9.0/docs/adr/0120-auto-spec-split-parallel-fleet-and-m24-harness.md)).
+  - `./go genesis` scaffolds an empty repository and brief into ADR `0001`, stack starter code, baseline tests, `Containerfile`, `.lights-out/` contract, and initial backlog.
+  - `./go epics` manages `depends_on` ticket DAG waves with automatic downstream unblocking on `main-green` and coordinated `--workspace` monorepo manifests.
+  - `./go spec-split` (`INTAKE_NETWORK_SPLIT=on`, `NETWORK_AUTO_SPLIT=on`) proposes disjoint `impl`/`tests` network perimeters; `./go watch --workers 1..8` dispatches disjoint tickets concurrently while `ReleaseTrainLock` serializes `merge`/`mainline`/`release`; `./go m24-check` evaluates multi-provider benchmarks deterministically while keeping unexecuted `openai` and `zai` runs honestly marked `not_run`.
+- **Closed self-healing, enterprise observability, and migration safety (`M81`–`M83`, `M38`)** ([ADR 0121](https://github.com/nicolaguglielmi/lights-out/blob/v0.9.0/docs/adr/0121-closed-deterministic-self-healing-loop.md), [ADR 0122](https://github.com/nicolaguglielmi/lights-out/blob/v0.9.0/docs/adr/0122-enterprise-observability-probes-and-charts-port.md), [ADR 0123](https://github.com/nicolaguglielmi/lights-out/blob/v0.9.0/docs/adr/0123-database-expand-contract-migration-gate.md)).
+  - Bounded redacted rollback log/exemplar capture, automatic post-mortem ticket perimeters, policy-gated triage mitigation (`AUTO_MITIGATE_ON_TRIAGE=off`), and the closed M38 demo-loop (`./go` `demo-loop`, [ADR 0132](https://github.com/nicolaguglielmi/lights-out/blob/v0.9.0/docs/adr/0132-closed-self-healing-demo-loop.md)) running the full L0 self-healing cycle (`alert -> rollback -> postmortem -> ticket -> gates -> canary -> 100% + provenance + frozen console`) in one cold zero-key command.
+  - Continuous stage `smoke.sh` probing, saturation/restart/burn-rate SLO checks, W3C `trace:` anchors, and the five-case `Charts` conformance suite (`./go charts-conformance`) with `grafana` and `cloud-monitoring` adapters.
+  - `./go migration-safety` checks changed SQL, Python, and Ruby migrations for rollback-unsafe DDL (`DROP`, `TRUNCATE`, `RENAME`, un-defaulted `NOT NULL`) unless anchored to an expand commit.
+- **Modular SSE workstation console and adaptive Guided vs. Cockpit UX (`M84`–`M86`)** ([ADR 0124](https://github.com/nicolaguglielmi/lights-out/blob/v0.9.0/docs/adr/0124-modular-console-build-and-sse-streaming.md), [ADR 0125](https://github.com/nicolaguglielmi/lights-out/blob/v0.9.0/docs/adr/0125-control-plane-web-workstation.md), [ADR 0126](https://github.com/nicolaguglielmi/lights-out/blob/v0.9.0/docs/adr/0126-adaptive-persona-ux-and-impeccable-polish.md)).
+  - Nine modular `console/src/` sources bundle deterministically via `./go console-build` into zero-CDN `console/index.html`, paired with authenticated `GET /v1/events` SSE streaming in live mode and zero SSE in snapshots.
+  - `Cmd+K` command palette, authenticated control actions (`init`, `assign`, `resume`, `rollback`, `freeze`), Epic DAG and ADR viewers, PR diff/mutant panel, canary charts, and `Guided` (junior) vs. `Cockpit` (senior) adaptive persona modes verified across light/dark WCAG AA themes and desktop/mobile viewports.
+- **Cryptographic OIDC/RBAC, managed L2/L3 cloud adapters, and polyglot enterprise stacks (`M87`–`M89`)** ([ADR 0127](https://github.com/nicolaguglielmi/lights-out/blob/v0.9.0/docs/adr/0127-cryptographic-oidc-jwt-and-console-rbac.md), [ADR 0128](https://github.com/nicolaguglielmi/lights-out/blob/v0.9.0/docs/adr/0128-managed-l2-l3-cloud-adapters-and-live-conformance.md), [ADR 0129](https://github.com/nicolaguglielmi/lights-out/blob/v0.9.0/docs/adr/0129-polyglot-enterprise-stacks-and-hygiene.md)).
+  - Pure-stdlib RS256/ES256/HS256 + JWKS JWT verification and four-tier RBAC (`viewer`, `developer`, `operator`, `launcher`) with redacted audit logging in `console/serve.py`.
+  - Managed L2/L3 GCP adapters (`pubsub`, `firestore`, `artifact-registry`, `managed-prometheus`, `cloud-deploy`, `cloud-workflows`) with stdin-only Bearer auth and fork-safe keyless OIDC nightly conformance (`.github/workflows/cloud-conformance.yml`), verified locally against HTTP/CLI mocks.
+  - Five new stack runners (`dotnet`, `kotlin`, `swift`, `php`, `ruby`), 36-shape `./go corpus`, `outside/<name>` `EventBus` conformance, and retired `ci/` shell debt.
+- **Cross-Provider Jury, external `AgentHarness`, and zero `core/` shell debt (`M37`, `M90`)** ([ADR 0130](https://github.com/nicolaguglielmi/lights-out/blob/v0.9.0/docs/adr/0130-cross-provider-jury-and-outside-harness.md), [ADR 0131](https://github.com/nicolaguglielmi/lights-out/blob/v0.9.0/docs/adr/0131-retire-core-shell-boundary-debt.md)):
+  - Cross-Provider Jury (`auto` mode by default) deterministically routes `medium`/`high` risk PR reviews to an alternate configured vendor when two or more provider keys are available, recording jury metadata in provenance receipts.
+  - External `outside/<name>` `AgentHarness` admission joins the conformance-gated outside adapter lifecycle alongside `fixtures/outside-adapters/` and external orchestrator recipes.
+  - All ten remaining `core/` shell-boundary debt scripts migrated to stdlib Python modules, retiring `core/` shell debt in `ci/shell-boundary.sh` to zero while preserving every script entrypoint and gate contract.
+- **Live L1 & Map Pre-Release Measurements**:
+  - `core/map_brief_eval.py` and `core/live_preflight.py` provide non-destructive, secret-safe footprint measurement (`MAP_BRIEF=off` vs `MAP_BRIEF=on`) and provider/CLI/cloud readiness matrices; see `docs/plans/live-validation-2026-11-25.md` for exact measured L1 and map numbers.
+
+### `M91`–`M94`: port parity, CodeHost attestations, threshold governance and the `ci/` ratchet
+
+- **11 of 11 ports have a conformance suite (`M91`, [ADR 0133](https://github.com/nicolaguglielmi/lights-out/blob/v0.9.0/docs/adr/0133-unleash-antigravity-sdk-and-full-port-conformance.md)):**
+  - Added the missing `Metrics` (`gates/metrics-conformance.sh`, `core/gates/metrics.py`) and `Orchestrator` (`gates/orchestrator-conformance.sh`, `core/gates/orchestrator.py`) suites with `outside/*` fixtures (`fixtures/outside-adapters/file-metrics/`, `fixtures/outside-adapters/file-orchestrator/`), closing every gap across all `11/11` platform ports (`NO_SUITE = ()`).
+  - Shipped the [`adapters/unleash/`](https://github.com/nicolaguglielmi/lights-out/tree/v0.9.0/adapters/unleash) `Flags` adapter (6/6 `gates/flags-conformance.sh` against local HTTP mock) and the [`adapters/antigravity-sdk/`](https://github.com/nicolaguglielmi/lights-out/tree/v0.9.0/adapters/antigravity-sdk) non-container Python `AgentHarness` adapter integrating `PreToolCall` guard hooks (`adapters/gemini-cli/hooks/guard.sh`) and ADR 0087 stop/spend emission.
+- **CodeHost merge attestations (`M36` / `M92`, [ADR 0134](https://github.com/nicolaguglielmi/lights-out/blob/v0.9.0/docs/adr/0134-codehost-merge-attestations.md)):**
+  - Added `attest.sh` across [`adapters/github/`](https://github.com/nicolaguglielmi/lights-out/blob/v0.9.0/adapters/github/attest.sh) (GitHub Attestations API with stdin-only Bearer auth), [`adapters/gitlab/`](https://github.com/nicolaguglielmi/lights-out/blob/v0.9.0/adapters/gitlab/attest.sh) (signed digest comment receipt), and [`adapters/gitea/`](https://github.com/nicolaguglielmi/lights-out/blob/v0.9.0/adapters/gitea/attest.sh) (honest local sidecar receipt noting no remote attestation API exists).
+  - Wired `attach` / `--attach` / `--attach-required` into `core/provenance.py` (`core/provenance.sh`), emitting additive `.attestation-receipt.json` files without mutating signed `.intoto.json` statements.
+- **Threshold governance and the complete worker ledger (`M17` / `M93`, [ADR 0135](https://github.com/nicolaguglielmi/lights-out/blob/v0.9.0/docs/adr/0135-m17-thresholds-and-complete-worker-ledger.md)):**
+  - Added `core/thresholds.py` and `core/thresholds.sh` (`./go thresholds`, `make thresholds`, `lights-out thresholds`) governing `43` policy and role keys with provenance comments, override precedence (`workload.env`, `policy.env`, `.crew/start-plan.env`, env), and optional `git log` history.
+  - Propagated partial member spend and failure/budget-stop records in `adapters/network/run.sh` + `core/spend.py`, logged release-role spend and `brief_run` into `.crew/releases.jsonl` from `core/promote_cmd.py`, added TUI View `6` (`Thresholds & Provenance`), and upgraded Console `#thresholds` and ticket provenance/jury badges.
+- **The `ci/` shell-boundary ratchet, active (`M94`, [ADR 0136](https://github.com/nicolaguglielmi/lights-out/blob/v0.9.0/docs/adr/0136-activate-ci-shell-boundary-ratchet.md)):**
+  - Migrated `10` CI checks plus `ci/shell-boundary.sh` into [`ci/checks/`](https://github.com/nicolaguglielmi/lights-out/tree/v0.9.0/ci/checks) (`716` -> `47` non-blank, non-comment shell wrapper code lines across those `11` scripts) and activated the `ci/` `LIMIT = 30` line-count ratchet in `ci/checks/shell_boundary.py` while keeping `core/` and `gates/` at `0` shell debt.
+
+### `M95`–`M97`: the reviewer's catch rate, the portfolio hook and the ADR reconciliation
+
+- **A labeled-diff reviewer and its catch rate (`M95`, [ADR 0137](https://github.com/nicolaguglielmi/lights-out/blob/v0.9.0/docs/adr/0137-labeled-diff-reviewer-and-catch-rate-eval.md)):**
+  - Introduces a self-contained `12`-case labeled diff evaluation suite (`6` defective cases spanning test weakening, silent exception swallow, perimeter escape, off-by-one boundary defects, missing boundary regression tests, and destructive rollback-unsafe SQL migrations, plus `6` valid clean diffs) with replay (`L0`) and live Gemini (`L1`) evaluation plus `MAP_BRIEF` impact measurement (`./go reviewer-eval`, `lights-out ops reviewer-eval`).
+  - Live Gemini (`L1`) results recorded in [`docs/scoreboard/reviewer-catch-rate.json`](https://github.com/nicolaguglielmi/lights-out/blob/v0.9.0/docs/scoreboard/reviewer-catch-rate.json) and [live-validation-0.9.0.md](https://github.com/nicolaguglielmi/lights-out/blob/v0.9.0/docs/plans/live-validation-0.9.0.md): deterministic gates alone caught `2/6` defects with `0/6` false positives (precision `1.0000`, recall `0.3333`, F1 `0.5000`); the `gemini-3.8-flash` reviewer alone caught `5/6` with `0/6` false positives (precision `1.0000`, recall `0.8333`, F1 `0.9091`; `69,675` tokens, `$0.189212` list USD); combined, `6/6` caught with `0/6` false positives (precision, recall and F1 `1.0000`). The replay (`L0`) run in CI reproduces the combined line: `GO: reviewer-eval — 6/6 defects caught, 0/6 false positives (replay)`.
+  - `MAP_BRIEF` comparison (`architect`, `6` repository cases): `off` resolved `6/6` with `48,069 B` of prompt and `35,449` tokens (`$0.069229` list USD); `on` resolved `6/6` with `65,618 B` (`+17,549 B`) and `43,095` tokens (`+7,646`; `$0.079490` list USD), `4.895 s` faster wall-clock. On this suite the brief adds cost without changing the outcome.
+- **A read-only multi-repository portfolio and the contract frozen at `v1.0` (`M96`, [ADR 0138](https://github.com/nicolaguglielmi/lights-out/blob/v0.9.0/docs/adr/0138-portfolio-federation-hook-and-contract-v1.md)):**
+  - Introduces a strictly read-only multi-repository portfolio aggregator reporting per-repo and fleet health (`open_tickets`, `held_canaries`, `your_turn_count`, `mainline_red`, `spend_day_usd`, `spend_total_usd`, and measured DORA telemetry) without touching any target repo.
+  - Freezes the `.lights-out/workload.env` schema as contract `v1.0` with planted-failure CI verification.
+- **ADR reconciliation ([ADR 0139](https://github.com/nicolaguglielmi/lights-out/blob/v0.9.0/docs/adr/0139-v1-0-0-contract-and-adr-lifecycle-reconciliation.md)):**
+  - Audited all `108` ADRs in `ADR 0001`–`0111`: reconciled `55` previously `proposed` ADRs to `accepted`, normalized `- Status: accepted` header syntax on `ADR 0098` and `ADR 0101` for `core/map.py` and `package/wiki.py`, marked [`ADR 0028`](https://github.com/nicolaguglielmi/lights-out/blob/v0.9.0/docs/adr/0028-workbench-cloud-image-split.md) superseded by [`ADR 0057`](https://github.com/nicolaguglielmi/lights-out/blob/v0.9.0/docs/adr/0057-the-stepped-way-in.md), marked [`ADR 0031`](https://github.com/nicolaguglielmi/lights-out/blob/v0.9.0/docs/adr/0031-worker-brief-report-and-durable-tower-documents.md) partially superseded, marked [`ADR 0050`](https://github.com/nicolaguglielmi/lights-out/blob/v0.9.0/docs/adr/0050-antigravity-cli-harness.md) `experimental` (unredistributed binary and open §7 workspace-hook gap), and recorded explicit status notes on [`ADR 0027`](https://github.com/nicolaguglielmi/lights-out/blob/v0.9.0/docs/adr/0027-l2-on-gcp-terraform-and-cloud-deploy.md) (adapters shipped in `ADR 0128`; live GCP apply unexecuted) and [`ADR 0036`](https://github.com/nicolaguglielmi/lights-out/blob/v0.9.0/docs/adr/0036-the-dev-worker-step-as-a-network.md).
+
+### Verification and what is not done
+
+- **Baseline after `M94` (`d4f47f9`):** `57/57` `make ci` checks (`GO: ci`), `2,791/2,791` unit tests (`sh ci/core-tests.sh`), `0` `core/`/`gates/` shell debt (`sh ci/shell-boundary.sh`), `36/36` corpus onboarding shapes, `0` leaks across git history via `gitleaks`.
+- **At the release commit:** measured in Podman (`localhost/lights-out-workbench:4150781479`) on clean clones of the integration branch: `58/58` `make ci` checks (`GO: ci`, `1,214 s`), `2,812/2,812` unit tests (`sh ci/core-tests.sh`: `2,459` core + `25` `stacks/python` UI + `328` CI), `GO: demo-loop — closed loop (alert -> rollback -> postmortem -> ticket -> gates -> canary -> 100%) in 10s (budget 300s)`, `GO: reviewer-eval — 6/6 defects caught, 0/6 false positives (replay)`, `GO: portfolio — 1 repos, 0 held, 0 your-turn`, `GO: contract-v1 — v1.0 frozen, 9/9 contracts valid`, `28/28` ADRs `0112`–`0139` valid under `core/adr_gov.py`, `uv build --wheel` producing `lights_out_gates-1.0.0-py3-none-any.whl`, and `gitleaks` reporting no leaks across the full history.
+- **Not run at this release:**
+  - Live cloud `apply` against an owner-provisioned GCP project (`ADR 0027`) remains unexecuted at release time; all six managed GCP L2/L3 adapters (`ADR 0128`) are verified locally against HTTP/CLI conformance mocks and accompanied by a fork-safe keyless OIDC nightly workflow.
+  - Paid commercial LLM runs (`anthropic` credit-blocked; `openai` and `zai` unrun) remain honestly marked `not_run` in `docs/scoreboard/m24-tenacity.json` — zero synthetic provider scores exist.
+  - [`ADR 0050`](https://github.com/nicolaguglielmi/lights-out/blob/v0.9.0/docs/adr/0050-antigravity-cli-harness.md) (`antigravity-cli`) remains `experimental` until an L1 replay recording and §7 workspace-hook containment close.
 
 ## v0.8.1
 
