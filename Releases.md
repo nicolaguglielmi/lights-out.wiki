@@ -1,8 +1,41 @@
 # Releases
 
-> Generated from [`lights-out`](https://github.com/nicolaguglielmi/lights-out/blob/v0.9.0/lights-out) at v0.9.0. Edit that file in the repository, not this page.
+> Generated from [`lights-out`](https://github.com/nicolaguglielmi/lights-out/blob/v1.0.0/lights-out) at v1.0.0. Edit that file in the repository, not this page.
 
-The current release is **0.9.0**: [its release on GitHub](https://github.com/nicolaguglielmi/lights-out/releases/tag/v0.9.0), with the images' digests and how to verify their signatures. [Every release](https://github.com/nicolaguglielmi/lights-out/releases).
+The current release is **1.0.0**: [its release on GitHub](https://github.com/nicolaguglielmi/lights-out/releases/tag/v1.0.0), with the images' digests and how to verify their signatures. [Every release](https://github.com/nicolaguglielmi/lights-out/releases).
+
+## v1.0.0
+
+**lights-out 1.0.0** is 0.9.0 with three live proofs it lacked, a judge that can finish on this repository again, and the decision records brought in line with the code. It adds no command and no flag. The workload contract stays frozen at schema `v1.0` ([ADR 0138](https://github.com/nicolaguglielmi/lights-out/blob/v1.0.0/docs/adr/0138-portfolio-federation-hook-and-contract-v1.md)).
+
+### Install
+
+```sh
+uv tool install lights-out-gates==1.0.0
+```
+
+### What 1.0.0 proves that 0.9.0 did not
+
+- **Anthropic at L1, live.** The ADK evals of the three roles that have them (ops-triage, product, release: 8 cases in 4 evalsets) ran on `claude-code` with `claude-sonnet-5-5` on GitHub Actions and all passed: `GO: record-evals` (record.yml run 46412534188, 2026-11-30). On 2026-11-25 the same run had stopped on the account's credit.
+- **GCP, live.** The cloud conformance ran against a real GCP project through keyless OIDC (cloud-conformance.yml run 45873384128, 2026-11-26): `GO: statestore-conformance — firestore, 8 cases` and `GO: eventbus-conformance — pubsub, 5 cases`, where case 5 (redelivery) did not run because `CONFORMANCE_ACK_DEADLINE` was unset. The project, the identity provider and the deployer come from repository secrets, so a public log does not show them.
+- **The self judgement, green again.** `self` judges each push to `main` from the last green first-parent commit ([ADR 0074](https://github.com/nicolaguglielmi/lights-out/blob/v1.0.0/docs/adr/0074-judge-what-was-never-judged.md)). After 13a08de no run had finished inside GitHub's 6 h, because about 30,000 `core/` lines had never been judged. A push can now run on a self-hosted runner, named by the `SELF_RUNNER` variable and never used by a pull request, within 900 minutes. On 32 shards, with 35,891 mutants, the run took 12 h 05 min and was green (self.yml run 46307397592). With the variable unset, nothing changes.
+
+### Fixes
+
+- The tests that copy the repository skip the `test-<hex>` directory another test makes and removes in the running checkout. On 32 processors the copy raced its removal.
+- `cloud-conformance.yml` passes `FIRESTORE_DATABASE`, so the live suite keeps to a database of its own.
+- Eight ADRs whose features shipped in 0.9.0 (0113, 0114, 0115, 0117, 0118, 0123, 0124, 0127) are `accepted`, which [ADR 0139](https://github.com/nicolaguglielmi/lights-out/blob/v1.0.0/docs/adr/0139-v1-0-0-contract-and-adr-lifecycle-reconciliation.md) had left open.
+
+### Not done at this release
+
+These are named here and in the ROADMAP rather than measured:
+
+- **OpenAI and Z.ai:** not run, there is no key. `openai` stays `not_run` in `docs/scoreboard/m24-tenacity.json`, and no provider score is synthetic.
+- **The end-to-end on GitHub** ([ADR 0043](https://github.com/nicolaguglielmi/lights-out/blob/v1.0.0/docs/adr/0043-github-code-host-and-attached-release.md) §5) is the owner's run and has not happened. The nightly `nightly-github` proves the eight verbs of `adapters/github/` on a throwaway repository, not the full tower.
+- **Live Terraform `apply`** on an owner-provisioned GCP project ([ADR 0027](https://github.com/nicolaguglielmi/lights-out/blob/v1.0.0/docs/adr/0027-l2-on-gcp-terraform-and-cloud-deploy.md)) is still not executed.
+- [ADR 0050](https://github.com/nicolaguglielmi/lights-out/blob/v1.0.0/docs/adr/0050-antigravity-cli-harness.md) (`antigravity-cli`) stays `experimental`.
+
+Everything from `M65` to `M97` is described in the [0.9.0 notes](https://github.com/nicolaguglielmi/lights-out/blob/v1.0.0/docs/releases/v0.9.0.md).
 
 ## v0.9.0
 
@@ -59,29 +92,29 @@ lights-out verify
 
 ### `M91`–`M94`: port parity, CodeHost attestations, threshold governance and the `ci/` ratchet
 
-- **11 of 11 ports have a conformance suite (`M91`, [ADR 0133](https://github.com/nicolaguglielmi/lights-out/blob/v0.9.0/docs/adr/0133-unleash-antigravity-sdk-and-full-port-conformance.md)):**
+- **11 of 11 ports have a conformance suite (`M91`, [ADR 0133](https://github.com/nicolaguglielmi/lights-out/blob/v1.0.0/docs/adr/0133-unleash-antigravity-sdk-and-full-port-conformance.md)):**
   - Added the missing `Metrics` (`gates/metrics-conformance.sh`, `core/gates/metrics.py`) and `Orchestrator` (`gates/orchestrator-conformance.sh`, `core/gates/orchestrator.py`) suites with `outside/*` fixtures (`fixtures/outside-adapters/file-metrics/`, `fixtures/outside-adapters/file-orchestrator/`), closing every gap across all `11/11` platform ports (`NO_SUITE = ()`).
-  - Shipped the [`adapters/unleash/`](https://github.com/nicolaguglielmi/lights-out/tree/v0.9.0/adapters/unleash) `Flags` adapter (6/6 `gates/flags-conformance.sh` against local HTTP mock) and the [`adapters/antigravity-sdk/`](https://github.com/nicolaguglielmi/lights-out/tree/v0.9.0/adapters/antigravity-sdk) non-container Python `AgentHarness` adapter integrating `PreToolCall` guard hooks (`adapters/gemini-cli/hooks/guard.sh`) and ADR 0087 stop/spend emission.
-- **CodeHost merge attestations (`M36` / `M92`, [ADR 0134](https://github.com/nicolaguglielmi/lights-out/blob/v0.9.0/docs/adr/0134-codehost-merge-attestations.md)):**
-  - Added `attest.sh` across [`adapters/github/`](https://github.com/nicolaguglielmi/lights-out/blob/v0.9.0/adapters/github/attest.sh) (GitHub Attestations API with stdin-only Bearer auth), [`adapters/gitlab/`](https://github.com/nicolaguglielmi/lights-out/blob/v0.9.0/adapters/gitlab/attest.sh) (signed digest comment receipt), and [`adapters/gitea/`](https://github.com/nicolaguglielmi/lights-out/blob/v0.9.0/adapters/gitea/attest.sh) (honest local sidecar receipt noting no remote attestation API exists).
+  - Shipped the [`adapters/unleash/`](https://github.com/nicolaguglielmi/lights-out/tree/v1.0.0/adapters/unleash) `Flags` adapter (6/6 `gates/flags-conformance.sh` against local HTTP mock) and the [`adapters/antigravity-sdk/`](https://github.com/nicolaguglielmi/lights-out/tree/v1.0.0/adapters/antigravity-sdk) non-container Python `AgentHarness` adapter integrating `PreToolCall` guard hooks (`adapters/gemini-cli/hooks/guard.sh`) and ADR 0087 stop/spend emission.
+- **CodeHost merge attestations (`M36` / `M92`, [ADR 0134](https://github.com/nicolaguglielmi/lights-out/blob/v1.0.0/docs/adr/0134-codehost-merge-attestations.md)):**
+  - Added `attest.sh` across [`adapters/github/`](https://github.com/nicolaguglielmi/lights-out/blob/v1.0.0/adapters/github/attest.sh) (GitHub Attestations API with stdin-only Bearer auth), [`adapters/gitlab/`](https://github.com/nicolaguglielmi/lights-out/blob/v1.0.0/adapters/gitlab/attest.sh) (signed digest comment receipt), and [`adapters/gitea/`](https://github.com/nicolaguglielmi/lights-out/blob/v1.0.0/adapters/gitea/attest.sh) (honest local sidecar receipt noting no remote attestation API exists).
   - Wired `attach` / `--attach` / `--attach-required` into `core/provenance.py` (`core/provenance.sh`), emitting additive `.attestation-receipt.json` files without mutating signed `.intoto.json` statements.
-- **Threshold governance and the complete worker ledger (`M17` / `M93`, [ADR 0135](https://github.com/nicolaguglielmi/lights-out/blob/v0.9.0/docs/adr/0135-m17-thresholds-and-complete-worker-ledger.md)):**
+- **Threshold governance and the complete worker ledger (`M17` / `M93`, [ADR 0135](https://github.com/nicolaguglielmi/lights-out/blob/v1.0.0/docs/adr/0135-m17-thresholds-and-complete-worker-ledger.md)):**
   - Added `core/thresholds.py` and `core/thresholds.sh` (`./go thresholds`, `make thresholds`, `lights-out thresholds`) governing `43` policy and role keys with provenance comments, override precedence (`workload.env`, `policy.env`, `.crew/start-plan.env`, env), and optional `git log` history.
   - Propagated partial member spend and failure/budget-stop records in `adapters/network/run.sh` + `core/spend.py`, logged release-role spend and `brief_run` into `.crew/releases.jsonl` from `core/promote_cmd.py`, added TUI View `6` (`Thresholds & Provenance`), and upgraded Console `#thresholds` and ticket provenance/jury badges.
-- **The `ci/` shell-boundary ratchet, active (`M94`, [ADR 0136](https://github.com/nicolaguglielmi/lights-out/blob/v0.9.0/docs/adr/0136-activate-ci-shell-boundary-ratchet.md)):**
-  - Migrated `10` CI checks plus `ci/shell-boundary.sh` into [`ci/checks/`](https://github.com/nicolaguglielmi/lights-out/tree/v0.9.0/ci/checks) (`716` -> `47` non-blank, non-comment shell wrapper code lines across those `11` scripts) and activated the `ci/` `LIMIT = 30` line-count ratchet in `ci/checks/shell_boundary.py` while keeping `core/` and `gates/` at `0` shell debt.
+- **The `ci/` shell-boundary ratchet, active (`M94`, [ADR 0136](https://github.com/nicolaguglielmi/lights-out/blob/v1.0.0/docs/adr/0136-activate-ci-shell-boundary-ratchet.md)):**
+  - Migrated `10` CI checks plus `ci/shell-boundary.sh` into [`ci/checks/`](https://github.com/nicolaguglielmi/lights-out/tree/v1.0.0/ci/checks) (`716` -> `47` non-blank, non-comment shell wrapper code lines across those `11` scripts) and activated the `ci/` `LIMIT = 30` line-count ratchet in `ci/checks/shell_boundary.py` while keeping `core/` and `gates/` at `0` shell debt.
 
 ### `M95`–`M97`: the reviewer's catch rate, the portfolio hook and the ADR reconciliation
 
-- **A labeled-diff reviewer and its catch rate (`M95`, [ADR 0137](https://github.com/nicolaguglielmi/lights-out/blob/v0.9.0/docs/adr/0137-labeled-diff-reviewer-and-catch-rate-eval.md)):**
+- **A labeled-diff reviewer and its catch rate (`M95`, [ADR 0137](https://github.com/nicolaguglielmi/lights-out/blob/v1.0.0/docs/adr/0137-labeled-diff-reviewer-and-catch-rate-eval.md)):**
   - Introduces a self-contained `12`-case labeled diff evaluation suite (`6` defective cases spanning test weakening, silent exception swallow, perimeter escape, off-by-one boundary defects, missing boundary regression tests, and destructive rollback-unsafe SQL migrations, plus `6` valid clean diffs) with replay (`L0`) and live Gemini (`L1`) evaluation plus `MAP_BRIEF` impact measurement (`./go reviewer-eval`, `lights-out ops reviewer-eval`).
-  - Live Gemini (`L1`) results recorded in [`docs/scoreboard/reviewer-catch-rate.json`](https://github.com/nicolaguglielmi/lights-out/blob/v0.9.0/docs/scoreboard/reviewer-catch-rate.json) and [live-validation-0.9.0.md](https://github.com/nicolaguglielmi/lights-out/blob/v0.9.0/docs/plans/live-validation-0.9.0.md): deterministic gates alone caught `2/6` defects with `0/6` false positives (precision `1.0000`, recall `0.3333`, F1 `0.5000`); the `gemini-3.8-flash` reviewer alone caught `5/6` with `0/6` false positives (precision `1.0000`, recall `0.8333`, F1 `0.9091`; `69,675` tokens, `$0.189212` list USD); combined, `6/6` caught with `0/6` false positives (precision, recall and F1 `1.0000`). The replay (`L0`) run in CI reproduces the combined line: `GO: reviewer-eval — 6/6 defects caught, 0/6 false positives (replay)`.
+  - Live Gemini (`L1`) results recorded in [`docs/scoreboard/reviewer-catch-rate.json`](https://github.com/nicolaguglielmi/lights-out/blob/v1.0.0/docs/scoreboard/reviewer-catch-rate.json) and [live-validation-0.9.0.md](https://github.com/nicolaguglielmi/lights-out/blob/v1.0.0/docs/plans/live-validation-0.9.0.md): deterministic gates alone caught `2/6` defects with `0/6` false positives (precision `1.0000`, recall `0.3333`, F1 `0.5000`); the `gemini-3.8-flash` reviewer alone caught `5/6` with `0/6` false positives (precision `1.0000`, recall `0.8333`, F1 `0.9091`; `69,675` tokens, `$0.189212` list USD); combined, `6/6` caught with `0/6` false positives (precision, recall and F1 `1.0000`). The replay (`L0`) run in CI reproduces the combined line: `GO: reviewer-eval — 6/6 defects caught, 0/6 false positives (replay)`.
   - `MAP_BRIEF` comparison (`architect`, `6` repository cases): `off` resolved `6/6` with `48,069 B` of prompt and `35,449` tokens (`$0.069229` list USD); `on` resolved `6/6` with `65,618 B` (`+17,549 B`) and `43,095` tokens (`+7,646`; `$0.079490` list USD), `4.895 s` faster wall-clock. On this suite the brief adds cost without changing the outcome.
-- **A read-only multi-repository portfolio and the contract frozen at `v1.0` (`M96`, [ADR 0138](https://github.com/nicolaguglielmi/lights-out/blob/v0.9.0/docs/adr/0138-portfolio-federation-hook-and-contract-v1.md)):**
+- **A read-only multi-repository portfolio and the contract frozen at `v1.0` (`M96`, [ADR 0138](https://github.com/nicolaguglielmi/lights-out/blob/v1.0.0/docs/adr/0138-portfolio-federation-hook-and-contract-v1.md)):**
   - Introduces a strictly read-only multi-repository portfolio aggregator reporting per-repo and fleet health (`open_tickets`, `held_canaries`, `your_turn_count`, `mainline_red`, `spend_day_usd`, `spend_total_usd`, and measured DORA telemetry) without touching any target repo.
   - Freezes the `.lights-out/workload.env` schema as contract `v1.0` with planted-failure CI verification.
-- **ADR reconciliation ([ADR 0139](https://github.com/nicolaguglielmi/lights-out/blob/v0.9.0/docs/adr/0139-v1-0-0-contract-and-adr-lifecycle-reconciliation.md)):**
-  - Audited all `108` ADRs in `ADR 0001`–`0111`: reconciled `55` previously `proposed` ADRs to `accepted`, normalized `- Status: accepted` header syntax on `ADR 0098` and `ADR 0101` for `core/map.py` and `package/wiki.py`, marked [`ADR 0028`](https://github.com/nicolaguglielmi/lights-out/blob/v0.9.0/docs/adr/0028-workbench-cloud-image-split.md) superseded by [`ADR 0057`](https://github.com/nicolaguglielmi/lights-out/blob/v0.9.0/docs/adr/0057-the-stepped-way-in.md), marked [`ADR 0031`](https://github.com/nicolaguglielmi/lights-out/blob/v0.9.0/docs/adr/0031-worker-brief-report-and-durable-tower-documents.md) partially superseded, marked [`ADR 0050`](https://github.com/nicolaguglielmi/lights-out/blob/v0.9.0/docs/adr/0050-antigravity-cli-harness.md) `experimental` (unredistributed binary and open §7 workspace-hook gap), and recorded explicit status notes on [`ADR 0027`](https://github.com/nicolaguglielmi/lights-out/blob/v0.9.0/docs/adr/0027-l2-on-gcp-terraform-and-cloud-deploy.md) (adapters shipped in `ADR 0128`; live GCP apply unexecuted) and [`ADR 0036`](https://github.com/nicolaguglielmi/lights-out/blob/v0.9.0/docs/adr/0036-the-dev-worker-step-as-a-network.md).
+- **ADR reconciliation ([ADR 0139](https://github.com/nicolaguglielmi/lights-out/blob/v1.0.0/docs/adr/0139-v1-0-0-contract-and-adr-lifecycle-reconciliation.md)):**
+  - Audited all `108` ADRs in `ADR 0001`–`0111`: reconciled `55` previously `proposed` ADRs to `accepted`, normalized `- Status: accepted` header syntax on `ADR 0098` and `ADR 0101` for `core/map.py` and `package/wiki.py`, marked [`ADR 0028`](https://github.com/nicolaguglielmi/lights-out/blob/v1.0.0/docs/adr/0028-workbench-cloud-image-split.md) superseded by [`ADR 0057`](https://github.com/nicolaguglielmi/lights-out/blob/v1.0.0/docs/adr/0057-the-stepped-way-in.md), marked [`ADR 0031`](https://github.com/nicolaguglielmi/lights-out/blob/v1.0.0/docs/adr/0031-worker-brief-report-and-durable-tower-documents.md) partially superseded, marked [`ADR 0050`](https://github.com/nicolaguglielmi/lights-out/blob/v1.0.0/docs/adr/0050-antigravity-cli-harness.md) `experimental` (unredistributed binary and open §7 workspace-hook gap), and recorded explicit status notes on [`ADR 0027`](https://github.com/nicolaguglielmi/lights-out/blob/v1.0.0/docs/adr/0027-l2-on-gcp-terraform-and-cloud-deploy.md) (adapters shipped in `ADR 0128`; live GCP apply unexecuted) and [`ADR 0036`](https://github.com/nicolaguglielmi/lights-out/blob/v1.0.0/docs/adr/0036-the-dev-worker-step-as-a-network.md).
 
 ### Verification and what is not done
 
@@ -90,7 +123,7 @@ lights-out verify
 - **Not run at this release:**
   - Live cloud `apply` against an owner-provisioned GCP project (`ADR 0027`) remains unexecuted at release time; all six managed GCP L2/L3 adapters (`ADR 0128`) are verified locally against HTTP/CLI conformance mocks and accompanied by a fork-safe keyless OIDC nightly workflow.
   - Paid commercial LLM runs (`anthropic` credit-blocked; `openai` and `zai` unrun) remain honestly marked `not_run` in `docs/scoreboard/m24-tenacity.json` — zero synthetic provider scores exist.
-  - [`ADR 0050`](https://github.com/nicolaguglielmi/lights-out/blob/v0.9.0/docs/adr/0050-antigravity-cli-harness.md) (`antigravity-cli`) remains `experimental` until an L1 replay recording and §7 workspace-hook containment close.
+  - [`ADR 0050`](https://github.com/nicolaguglielmi/lights-out/blob/v1.0.0/docs/adr/0050-antigravity-cli-harness.md) (`antigravity-cli`) remains `experimental` until an L1 replay recording and §7 workspace-hook containment close.
 
 ## v0.8.1
 

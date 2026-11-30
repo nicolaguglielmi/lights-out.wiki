@@ -1,1 +1,1 @@
-Generated from [nicolaguglielmi/lights-out](https://github.com/nicolaguglielmi/lights-out) at [v0.9.0](https://github.com/nicolaguglielmi/lights-out/tree/v0.9.0) by `package/wiki.py` (docs/adr/0077). Every release replaces every page: edit the source file in the repository, not the wiki.
+Generated from [nicolaguglielmi/lights-out](https://github.com/nicolaguglielmi/lights-out) at [v1.0.0](https://github.com/nicolaguglielmi/lights-out/tree/v1.0.0) by `package/wiki.py` (docs/adr/0077). Every release replaces every page: edit the source file in the repository, not the wiki.
