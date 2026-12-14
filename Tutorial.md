@@ -1,4 +1,4 @@
-> Generated from [`docs/tutorial.md`](https://github.com/nicolaguglielmi/lights-out/blob/v1.0.0/docs/tutorial.md) at v1.0.0. Edit that file in the repository, not this page.
+> Generated from [`docs/tutorial.md`](https://github.com/nicolaguglielmi/lights-out/blob/v1.1.0/docs/tutorial.md) at v1.1.0. Edit that file in the repository, not this page.
 
 # Tutorial: lights-out in one sitting
 
@@ -35,7 +35,7 @@ guide](https://github.com/nicolaguglielmi/lights-out/wiki/Use-it-on-your-own-cod
 
 Levels 0 to 4 need no API key and no cloud account. Level 5 needs a key.
 The times are the commands' measured times plus the reading and writing a
-level asks of you ([ADR 0097](https://github.com/nicolaguglielmi/lights-out/blob/v1.0.0/docs/adr/0097-from-zero-to-hero-and-a-start-with-nothing-installed.md) §1d).
+level asks of you ([ADR 0097](https://github.com/nicolaguglielmi/lights-out/blob/v1.1.0/docs/adr/0097-from-zero-to-hero-and-a-start-with-nothing-installed.md) §1d).
 
 ### Level 0: See it
 
@@ -167,7 +167,7 @@ interview replays the one recorded on the committed request.
 
 **You will see:** how lights-out decides, and where you change it. The
 thresholds are in `policy.env`, each with where it comes from: the
-bundled app's is [`policy/`](https://github.com/nicolaguglielmi/lights-out/tree/v1.0.0/policy), yours goes in
+bundled app's is [`policy/`](https://github.com/nicolaguglielmi/lights-out/tree/v1.1.0/policy), yours goes in
 `.lights-out/policy.env` ([the guide, section 3](https://github.com/nicolaguglielmi/lights-out/wiki/Use-it-on-your-own-codebase#3-your-thresholds-policyenv)).
 A ticket is one Markdown file with its criteria and its perimeter
 ([write the ticket](#write-the-ticket)). And when a client has words, not
@@ -217,7 +217,7 @@ fixtures judged by the eight gates.
 
 When your repository has a root or selected sub-service `Containerfile` or `Dockerfile`, `init`
 also drafts the plane half (`compose.yaml` with commented Postgres/Redis/MySQL dependency hints detected from `.env.example` or compose files, `flags/flags.json`,
-`SMOKE_AUTH_HEADER`-aware `smoke.sh` and `load.sh`, and commented `crew-egress.txt.example`) beside the gates half ([ADR 0100](https://github.com/nicolaguglielmi/lights-out/blob/v1.0.0/docs/adr/0100-init-drafts-the-plane-half.md), [ADR 0110](https://github.com/nicolaguglielmi/lights-out/blob/v1.0.0/docs/adr/0110-stateful-monorepo-rust-java-and-js-managers.md)). For monorepos, set `INIT_SERVICE=<subdir>` to target one service explicitly, across Python, JS/TS (`npm`, `pnpm`, `yarn`, `bun`), Go, Rust (`Cargo.toml` + `Cargo.lock`), and Java (Maven/Gradle). When running via the standalone wrapper, use `lights-out gates --engine` when your contract selects a `compose:` or custom image toolchain ([ADR 0108](https://github.com/nicolaguglielmi/lights-out/blob/v1.0.0/docs/adr/0108-start-plan-wiring-wrapper-engine-gates-and-promote-clarity.md)).
+`SMOKE_AUTH_HEADER`-aware `smoke.sh` and `load.sh`, and commented `crew-egress.txt.example`) beside the gates half ([ADR 0100](https://github.com/nicolaguglielmi/lights-out/blob/v1.1.0/docs/adr/0100-init-drafts-the-plane-half.md), [ADR 0110](https://github.com/nicolaguglielmi/lights-out/blob/v1.1.0/docs/adr/0110-stateful-monorepo-rust-java-and-js-managers.md)). For monorepos, set `INIT_SERVICE=<subdir>` to target one service explicitly, across Python, JS/TS (`npm`, `pnpm`, `yarn`, `bun`), Go, Rust (`Cargo.toml` + `Cargo.lock`), and Java (Maven/Gradle). When running via the standalone wrapper, use `lights-out gates --engine` when your contract selects a `compose:` or custom image toolchain ([ADR 0108](https://github.com/nicolaguglielmi/lights-out/blob/v1.1.0/docs/adr/0108-start-plan-wiring-wrapper-engine-gates-and-promote-clarity.md)).
 Inspect and tailor the drafted probes/scripts before rollout, or copy
 from `workloads/plain/` or `workloads/minimal/`:
 
@@ -292,9 +292,9 @@ CI, the gates' line posted as a commit status. For cloud accounts, stage a
 cloud Delivery plugin (`./go cloud-setup CLOUD=gcp-cloud-deploy --slo-mode proxy`),
 pair it with remote OCI distribution (`REGISTRY=oci-registry`,
 `./go registry-conformance`) and daemonless/HTTP flags (`FLAGS=flags-file` /
-`flags-http`, `./go flags-conformance`) ([ADR 0107](https://github.com/nicolaguglielmi/lights-out/blob/v1.0.0/docs/adr/0107-cloud-registry-flags-and-proxy-slos.md)),
+`flags-http`, `./go flags-conformance`) ([ADR 0107](https://github.com/nicolaguglielmi/lights-out/blob/v1.1.0/docs/adr/0107-cloud-registry-flags-and-proxy-slos.md)),
 explore the animated `#hive` onboarding tour and wizard in `./go console`, and
-adapt OIDC reverse-proxy templates under `deploy/proxy/` ([ADR 0111](https://github.com/nicolaguglielmi/lights-out/blob/v1.0.0/docs/adr/0111-hive-guided-onboarding-ui-and-proxy-recipes.md))
+adapt OIDC reverse-proxy templates under `deploy/proxy/` ([ADR 0111](https://github.com/nicolaguglielmi/lights-out/blob/v1.1.0/docs/adr/0111-hive-guided-onboarding-ui-and-proxy-recipes.md))
 — noting that remote cloud/registry conformance and hosted OIDC proxies remain
 for your own account and environment.
 
@@ -1190,7 +1190,7 @@ run here.
 
 The same gates run from one script, `lights-out`, and an image.
 
-The image is published: `ghcr.io/nicolaguglielmi/lights-out:0.2.0`.
+The images are published: `ghcr.io/nicolaguglielmi/lights-out-gates:1.1.0` for init and the gates, `ghcr.io/nicolaguglielmi/lights-out:1.1.0` for the rest.
 One install gives you both `lights-out` and `lights-out-gates`:
 
 ```sh
@@ -1204,7 +1204,7 @@ or download the wrapper of the same version directly with `curl`):
 
 ```sh
 mkdir -p ~/.local/bin   # any directory on your PATH
-curl -fsSL -o ~/.local/bin/lights-out https://raw.githubusercontent.com/nicolaguglielmi/lights-out/v0.2.0/lights-out
+curl -fsSL -o ~/.local/bin/lights-out https://raw.githubusercontent.com/nicolaguglielmi/lights-out/v1.1.0/lights-out
 chmod +x ~/.local/bin/lights-out
 ```
 
@@ -1218,6 +1218,10 @@ cp -R ~/.local/state/lights-out/your-repo/.lights-out/. .lights-out/
 git add .lights-out && git commit -m "add lights-out contract"
 lights-out gates
 ```
+
+`lights-out init --apply --commit` does the three middle lines in one,
+also when the repository's `.gitignore` covers `.lights-out/`; without
+`--apply` you read the draft before it enters the repository.
 
 `./go demo-package` runs this path in CI on `workloads/minimal` as a
 repository of its own:
@@ -1246,7 +1250,7 @@ Read it in order:
   the `compose:` and image forms from a clone, with `./go gates`. The 12 opt-in
   plane and workflow commands (`start`, `up`, `intake`, `answer`, `assign`,
   `release`, `promote`, `console`, `evidence`, `down`, etc.) mount the socket
-  explicitly with a one-line notice on stderr ([ADR 0105](https://github.com/nicolaguglielmi/lights-out/blob/v1.0.0/docs/adr/0105-plane-and-workflow-from-wrapper.md)).
+  explicitly with a one-line notice on stderr ([ADR 0105](https://github.com/nicolaguglielmi/lights-out/blob/v1.1.0/docs/adr/0105-plane-and-workflow-from-wrapper.md)).
 - **`init` writes outside your repository**, to
   `~/.local/state/lights-out/<repo>/.lights-out` (`LIGHTS_OUT_OUT` moves
   it). Your repository is mounted read-only.
@@ -1269,7 +1273,7 @@ steps:
   - uses: actions/checkout@v7
     with:
       fetch-depth: 0
-  - uses: nicolaguglielmi/lights-out@v1.0.0
+  - uses: nicolaguglielmi/lights-out@v1.1.0
 ```
 
 **Proven on one outside repository.** With `@v0.3.0` published, the Action
@@ -1522,7 +1526,7 @@ Actions job runs `./go verify` against another endpoint, so none is shown.
 
 ### Continuous ops loop: `./go watch`, `./go alert-webhook`, and `./go auto-incident`
 
-Three operational automation targets extend the offline ops path ([ADR 0109](https://github.com/nicolaguglielmi/lights-out/blob/v1.0.0/docs/adr/0109-continuous-orchestration-auto-incident-and-alert-webhook.md)):
+Three operational automation targets extend the offline ops path ([ADR 0109](https://github.com/nicolaguglielmi/lights-out/blob/v1.1.0/docs/adr/0109-continuous-orchestration-auto-incident-and-alert-webhook.md)):
 
 - `./go watch` (`core/runner.py`): drains `EVENT_BUS` continuously (`POLL_S=5`) or in one shot (`ONCE=1`), guarded by an exclusive lockfile and exiting cleanly on `SIGTERM`. Trigger-ready orchestrator recipes live at `surfaces/github-actions/tower-orchestrator.yml` and `surfaces/gitlab-ci/tower-orchestrator.yml`.
 - `./go alert-webhook` (`core/webhook.py`): normalizes Alertmanager/flat JSON alerts via `ALERT_FILE=<json>` or serves a fail-closed webhook endpoint on port 8097 requiring `ALERT_WEBHOOK_TOKEN` off loopback (`surfaces/alerts/README.md`).
@@ -1534,4 +1538,4 @@ Three operational automation targets extend the offline ops path ([ADR 0109](htt
   half, `policy.env`, the hook recipes.
 - [The reference](https://github.com/nicolaguglielmi/lights-out/wiki/Reference): every command and every level.
 - [Architecture](https://github.com/nicolaguglielmi/lights-out/wiki/Architecture) and [the decisions](https://github.com/nicolaguglielmi/lights-out/wiki/Decisions).
-- [All the docs](https://github.com/nicolaguglielmi/lights-out/blob/v1.0.0/docs/README.md).
+- [All the docs](https://github.com/nicolaguglielmi/lights-out/blob/v1.1.0/docs/README.md).
